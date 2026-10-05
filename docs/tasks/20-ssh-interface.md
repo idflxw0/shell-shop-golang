@@ -1,13 +1,13 @@
 # Task 20 — SSH interface via wish
 
 **Priority:** 20 · **Owner:** Both · **Block:** 6 · **Status:** not started
-**Blocked by:** Task 18, Task 19
+**Blocked by:** [Task 18](18-client-tui.md), [Task 19](19-admin-tui.md)
 
 ## Goal
 Expose both TUIs over SSH so every feature is reachable via an SSH client, per the subject.
 
 ## Depends on
-- Task 18 (client TUI), Task 19 (admin TUI)
+- [Task 18](18-client-tui.md) (client TUI), [Task 19](19-admin-tui.md) (admin TUI)
 
 ## Scope
 - [ ] `internal/ssh`: a `wish` server (`charm.land/wish/v2`) with the bubbletea middleware

@@ -79,8 +79,8 @@ States: `en attente`, `payé`, `en cours de livraison`, `livré`, `annulé`.
 
 Rules:
 - `→ annulé` **requires** a non-empty `reason`.
-- Payment (`Task 14`) creates the order directly in `payé`.
-- Admin-created orders (`Task 15`) start in `en attente` unless the admin sets another non-terminal status.
+- Payment ([Task 14](tasks/14-payment-and-order-creation.md)) creates the order directly in `payé`.
+- Admin-created orders ([Task 15](tasks/15-order-endpoints-client-and-admin.md)) start in `en attente` unless the admin sets another non-terminal status.
 - Any disallowed transition → `400` with the allowed set.
 - Every accepted transition writes an `order_status_history` row.
 

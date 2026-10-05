@@ -1,16 +1,16 @@
 # Task 05 — Register / login / logout endpoints
 
 **Priority:** 05 · **Owner:** Dev A · **Block:** 1 · **Status:** not started
-**Blocked by:** Task 04
+**Blocked by:** [Task 04](04-auth-schema-hashing-sessions.md)
 
 ## Goal
 The core auth HTTP endpoints and the Bearer-auth middleware.
 
 ## Depends on
-- Task 04
+- [Task 04](04-auth-schema-hashing-sessions.md)
 
 ## Scope
-- [ ] `POST /auth/register` `{email, password}` → validate email format + password length; create user `role=client`, `confirmed=false`; create a `confirm` verification code; hand it to the mailer (Task 07) — until then, `log.Printf` it; `201 {user_id}`
+- [ ] `POST /auth/register` `{email, password}` → validate email format + password length; create user `role=client`, `confirmed=false`; create a `confirm` verification code; hand it to the mailer ([Task 07](07-confirmation-and-reset-flows.md)) — until then, `log.Printf` it; `201 {user_id}`
 - [ ] `POST /auth/login` `{email, password}` → verify; `403` if `!confirmed`; create session; `200 {token, role}`
 - [ ] `POST /auth/logout` (Bearer) → delete session; `204`
 - [ ] `internal/api`: `authMiddleware` — reads `Authorization: Bearer`, hashes, loads session (reject expired), loads user, puts user in `r.Context()`

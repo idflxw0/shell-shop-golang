@@ -31,7 +31,7 @@ internal/domain   entities + business rules (TTC calc, status state machine, val
 internal/id       business-id generator (PDT-/BSK-/CMD-)
 internal/api      http handlers, routing (net/http ServeMux), middleware, JSON
 internal/auth     pbkdf2 hashing, session token generation
-internal/mail     Mailer interface + smtp (Mailpit) / resend (net/http) / log impls
+internal/mail     Mailer interface + smtp (Mailpit) / log impls
 internal/apiclient  typed HTTP client used by both TUIs
 internal/tui/client   bubbletea models for the client app
 internal/tui/admin    bubbletea models for the admin app
@@ -49,7 +49,8 @@ docs/
 | Go stdlib: `net/http`, `database/sql`, `net/smtp`, `crypto/*`, `flag`, `encoding/json` | Web frameworks / routers: gin, echo, chi, gorilla/mux |
 | `net/http` ServeMux 1.22+ routing (`"POST /orders/{id}"`) | ORMs: gorm; query helpers: sqlx |
 | Charmbracelet **v2** via `charm.land`: `charm.land/bubbletea/v2`, `charm.land/bubbles/v2`, `charm.land/huh/v2`, `charm.land/lipgloss/v2`, `charm.land/wish/v2` | CLI frameworks: cobra, viper |
-| One Postgres **driver** (`pgx/v5/stdlib` — pending B1) | JWT libraries |
+| Postgres **driver** `pgx/v5/stdlib`, via `database/sql` only (teacher-approved) | pgx's own API (`pgx.Conn`, `pgxpool`) |
+| `golang.org/x/crypto`, a JWT library (teacher-approved; not used, see decisions) | — |
 | — | Anything else outside Charmbracelet |
 
 ## Request flow
@@ -88,10 +89,9 @@ The API server is the **only** process that touches the database. Both TUIs and 
 | `LISTEN_ADDR` | API listen address | `:8080` |
 | `DATABASE_URL` | Postgres DSN | from compose |
 | `TEST_DATABASE_URL` | Postgres DSN for tests | from compose |
-| `MAIL_PROVIDER` | `smtp` \| `resend` \| `log` | `smtp` |
-| `SMTP_ADDR` | Mailpit SMTP | `mailpit:1025` |
+| `MAIL_PROVIDER` | `smtp` \| `log` | `smtp` |
+| `SMTP_ADDR` | Mailpit SMTP (dev and prod) | `mailpit:1025` |
 | `MAIL_FROM` | From address | `no-reply@shop.local` |
-| `RESEND_API_KEY` | Resend key (prod) | unset |
 | `APP_BASE_URL` | for links in emails | `http://localhost:8080` |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | seed admin | set in `.env` |
 | `SSH_CLIENT_ADDR` / `SSH_ADMIN_ADDR` | wish listen addrs | `:2222` / `:2223` |

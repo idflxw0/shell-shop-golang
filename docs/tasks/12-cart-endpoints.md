@@ -1,13 +1,13 @@
 # Task 12 — Cart endpoints
 
 **Priority:** 12 · **Owner:** Dev A · **Block:** 2 · **Status:** not started
-**Blocked by:** Task 10, Task 05
+**Blocked by:** [Task 10](10-catalog-cart-schema-repos.md), [Task 05](05-register-login-logout.md)
 
 ## Goal
 View and mutate the caller's single cart; always return the recomputed cart.
 
 ## Depends on
-- Task 10 (CartRepo), Task 05 (auth middleware)
+- [Task 10](10-catalog-cart-schema-repos.md) (CartRepo), [Task 05](05-register-login-logout.md) (auth middleware)
 
 ## Scope
 - [ ] `GET /cart` → `200 Cart` (auto-creates an empty cart if none)
@@ -25,4 +25,4 @@ View and mutate the caller's single cart; always return the recomputed cart.
 ## Notes / gotchas
 - Recompute the total from `products.price_ttc_cents` on read — never store a cart total.
 - "Livraison toujours gratuite" → there is simply no shipping field; don't add one.
-- Keep line objects consistent with `docs/05-api-contract.md` (`unit_ttc_cents`, `line_ttc_cents`).
+- Keep line objects consistent with [05-api-contract.md](../05-api-contract.md) (`unit_ttc_cents`, `line_ttc_cents`).

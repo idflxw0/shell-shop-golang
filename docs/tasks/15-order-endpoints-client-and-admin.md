@@ -1,13 +1,13 @@
 # Task 15 — Order endpoints: client view + admin management
 
 **Priority:** 15 · **Owner:** Dev A · **Block:** 3 · **Status:** not started
-**Blocked by:** Task 13, Task 14, Task 08
+**Blocked by:** [Task 13](13-orders-schema-repos-state-machine.md), [Task 14](14-payment-and-order-creation.md), [Task 08](08-role-middleware-and-seed.md)
 
 ## Goal
 Clients read their own orders; admins change status and create orders on behalf of any user.
 
 ## Depends on
-- Task 13, Task 14, Task 08
+- [Task 13](13-orders-schema-repos-state-machine.md), [Task 14](14-payment-and-order-creation.md), [Task 08](08-role-middleware-and-seed.md)
 
 ## Scope
 - [ ] `GET /orders` (user) → caller's own orders, newest first (summary: business_id, status, total, created_at)
@@ -22,6 +22,6 @@ Clients read their own orders; admins change status and create orders on behalf 
 - Admin creates an order for another user; it appears in that user's `GET /orders`
 
 ## Notes / gotchas
-- Reuse the snapshot builder from Task 14 for `POST /admin/orders`.
+- Reuse the snapshot builder from [Task 14](14-payment-and-order-creation.md) for `POST /admin/orders`.
 - `changed_by` on every history row = the acting admin's user id.
 - Don't expose an edit-items or delete-order endpoint — orders are immutable except status.

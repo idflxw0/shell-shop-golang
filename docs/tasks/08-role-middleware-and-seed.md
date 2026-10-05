@@ -1,13 +1,13 @@
 # Task 08 — Role middleware & seed-admin command
 
 **Priority:** 08 · **Owner:** Dev B · **Block:** 1 · **Status:** not started
-**Blocked by:** Task 04
+**Blocked by:** [Task 04](04-auth-schema-hashing-sessions.md)
 
 ## Goal
 Admin gating on routes, and a repeatable way to get a working admin + demo data.
 
 ## Depends on
-- Task 04 (users), Task 03 (server wiring)
+- [Task 04](04-auth-schema-hashing-sessions.md) (users), [Task 03](03-app-bootstrap.md) (server wiring)
 
 ## Scope
 - [ ] `internal/api`: `requireAdmin` middleware — expects `authMiddleware` ran first, `403` unless `user.Role == "admin"`
@@ -18,7 +18,7 @@ Admin gating on routes, and a repeatable way to get a working admin + demo data.
 
 ## Done when
 - `docker compose exec go go run ./cmd/server seed` creates the admin and products
-- Admin can `POST /auth/login` and reach an `/admin/...` route (add a temporary ping route or wait for Task 11)
+- Admin can `POST /auth/login` and reach an `/admin/...` route (add a temporary ping route or wait for [Task 11](11-product-endpoints.md))
 - A client token on an `/admin/...` route → `403`
 - Re-running `seed` doesn't duplicate data
 

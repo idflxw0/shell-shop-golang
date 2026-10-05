@@ -1,13 +1,13 @@
 # Task 19 — Admin TUI
 
 **Priority:** 19 · **Owner:** Dev B · **Block:** 5 · **Status:** not started
-**Blocked by:** Task 17, Task 15, Task 16, Task 11
+**Blocked by:** [Task 17](17-api-client-package.md), [Task 15](15-order-endpoints-client-and-admin.md), [Task 16](16-admin-user-management.md), [Task 11](11-product-endpoints.md)
 
 ## Goal
 The full admin experience in `cmd/admin`, same stack as the client TUI, over `apiclient`.
 
 ## Depends on
-- Task 17 (apiclient), Task 15 (orders), Task 16 (users), Task 11 (products)
+- [Task 17](17-api-client-package.md) (apiclient), [Task 15](15-order-endpoints-client-and-admin.md) (orders), [Task 16](16-admin-user-management.md) (users), [Task 11](11-product-endpoints.md) (products)
 
 ## Scope
 - [ ] `internal/tui/admin`: root bubbletea model + screen stack

@@ -2,22 +2,23 @@
 
 Every settled decision, with the reasoning so any team member can defend it. Keep this file current — it is the defense script.
 
-## Blockers — awaiting teacher
+## Teacher answers (2026-10-05)
 
-### B1. Database driver
+B1 and B2 below were open questions; both are now answered. Only B3 remains to confirm.
+
+### B1. Database driver — ✅ answered
 > Le sujet impose `database/sql` « sans aucun autre framework ». Un driver PostgreSQL est indispensable. Peut-on utiliser `github.com/jackc/pgx/v5` uniquement comme driver (via `database/sql`, sans son API propre), ou faut-il rester sur `lib/pq` ? Un driver compte-t-il comme un « framework » interdit ?
 
-- **Impact:** import path only. All DB code goes through `database/sql`, so switching `pgx/v5/stdlib` ↔ `lib/pq` is a one-line driver-registration change.
-- **Assumption until answered:** use `github.com/jackc/pgx/v5/stdlib` (modern, maintained).
+- **Answer:** `pgx` is allowed. The teacher also listed as allowed: SQL drivers, `golang.org/x/crypto`, and a JSON Web Token library.
+- **Decision:** `github.com/jackc/pgx/v5/stdlib`, used only through `database/sql` (no pgx-specific API).
 
-### B2. Email sending
+### B2. Email sending — ✅ answered
 > Pour l'authentification (code de confirmation, réinitialisation de mot de passe), on doit envoyer des e-mails. En dev on utilise Mailpit via `net/smtp` (stdlib). En prod on voudrait appeler l'API REST de Resend directement avec `net/http` (une simple requête POST, pas de SDK). Est-ce accepté, ou attendez-vous que la partie e-mail soit entièrement simulée (code affiché en logs) ?
 
-- **Impact:** whether the `resend` mailer implementation exists at all.
-- **Hard-blocks:** Task 06 (Resend path). Everything else proceeds — dev uses Mailpit, and codes are **also written to the server log** regardless of the answer.
-- **Assumption until answered:** build the `Mailer` interface + SMTP (Mailpit) + log implementations now; add the Resend REST implementation only if approved.
+- **Answer:** use **Mailpit in dev and in prod**; in prod the Mailpit web UI is reached through a subdomain.
+- **Decision:** no Resend. The `Mailer` interface keeps two implementations: `smtp` (Mailpit via `net/smtp`) and `log`. [Task 06](tasks/06-mailer-abstraction.md) is unblocked.
 
-### B3. Deliverable format (confirm, not a real question)
+### B3. Deliverable format (still to confirm, not a real question)
 > Le livrable est bien une archive ZIP déposée sur MyGES, et non un lien Git ?
 - Explicit penalty line in the subject. Confirm once.
 
@@ -25,7 +26,7 @@ Every settled decision, with the reasoning so any team member can defend it. Kee
 
 ### Language / runtime
 - **Go 1.27, in Docker, for everyone.** `go.mod` → `go 1.27`. Host Go version is irrelevant; all `go` commands run via `docker compose`.
-- **Password hashing = `crypto/pbkdf2` (stdlib, Go 1.24+).** `pbkdf2.Key(sha256.New, []byte(password), salt, iterations, 32)`, per-user random 16-byte salt from `crypto/rand`, fixed iteration count constant. No `golang.org/x/crypto`.
+- **Password hashing = `crypto/pbkdf2` (stdlib, Go 1.24+).** `pbkdf2.Key(sha256.New, []byte(password), salt, iterations, 32)`, per-user random 16-byte salt from `crypto/rand`, fixed iteration count constant. `golang.org/x/crypto` is allowed (B1) but not needed: stdlib covers it.
 
 ### HTTP / framework boundary
 - API server uses **`net/http`** only, including the Go 1.22+ `ServeMux` method+pattern routing.
@@ -43,13 +44,13 @@ Every settled decision, with the reasoning so any team member can defend it. Kee
 - `TTC = round_half_up(HT_cents × 120 / 100)`. HT is canonical; TTC is a generated column.
 
 ### Auth
-- **Opaque session token** (32 random bytes, base64url), stored **hashed** (`sha256`) in a `sessions` table with `expires_at`. No JWT library.
+- **Opaque session token** (32 random bytes, base64url), stored **hashed** (`sha256`) in a `sessions` table with `expires_at`. A JWT library is allowed (B1) but not used: opaque tokens are revocable (logout, password reset) and keep the role fresh per request.
 - Login/admin share one `/auth/login`; `users.role` is `client` | `admin`; admin routes behind a `requireAdmin` middleware (403 for clients).
 - First admin created by a `cmd/server seed` subcommand from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 
 ### Email flows
 - Dev: **Mailpit** via `net/smtp` (`SMTP_ADDR=mailpit:1025`), web UI at `:8025`.
-- Prod: **Resend REST** via `net/http` (pending B2).
+- Prod: **Mailpit too** (B2), same `net/smtp` path; its web UI is exposed on a subdomain behind a reverse proxy. Mailpit catches every email (nothing is delivered to real inboxes), so the UI **must be protected** (Mailpit `MP_UI_AUTH` basic auth) — otherwise anyone could read every confirmation and reset code.
 - Confirmation + reset codes: random **6-digit**, **15-minute** expiry, **single-use**, invalidated on use; resend is throttled. Codes also logged server-side.
 
 ### Cart / orders

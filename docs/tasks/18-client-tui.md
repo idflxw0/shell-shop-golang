@@ -1,13 +1,13 @@
 # Task 18 — Client TUI
 
 **Priority:** 18 · **Owner:** Dev A · **Block:** 5 · **Status:** not started
-**Blocked by:** Task 17, Task 12, Task 15
+**Blocked by:** [Task 17](17-api-client-package.md), [Task 12](12-cart-endpoints.md), [Task 15](15-order-endpoints-client-and-admin.md)
 
 ## Goal
 The full client experience in `cmd/client`, using bubbletea + bubbles + huh + lipgloss over `apiclient`.
 
 ## Depends on
-- Task 17 (apiclient), Task 12 (cart), Task 15 (orders)
+- [Task 17](17-api-client-package.md) (apiclient), [Task 12](12-cart-endpoints.md) (cart), [Task 15](15-order-endpoints-client-and-admin.md) (orders)
 
 ## Scope
 - [ ] `internal/tui/client`: root bubbletea model with a screen stack / state enum

@@ -1,13 +1,13 @@
 # Task 14 — Payment: card validation + order creation
 
 **Priority:** 14 · **Owner:** Dev A · **Block:** 3 · **Status:** not started
-**Blocked by:** Task 12, Task 13
+**Blocked by:** [Task 12](12-cart-endpoints.md), [Task 13](13-orders-schema-repos-state-machine.md)
 
 ## Goal
 Pay the caller's cart: validate card details (format only), snapshot the cart into an immutable order, empty the cart.
 
 ## Depends on
-- Task 12 (cart), Task 13 (OrderRepo + state machine)
+- [Task 12](12-cart-endpoints.md) (cart), [Task 13](13-orders-schema-repos-state-machine.md) (OrderRepo + state machine)
 
 ## Scope
 - [ ] `internal/domain`: `ValidateCard(number, expMonth, expYear, cvc)` — Luhn + length 13–19 (digits only), expiry is a real month **in the future**, CVC 3–4 digits. Hand-rolled, no lib.

@@ -1,13 +1,13 @@
 # Task 09 — Business-id generator
 
 **Priority:** 09 · **Owner:** Dev B · **Block:** 2 · **Status:** not started
-**Blocked by:** Task 03
+**Blocked by:** [Task 03](03-app-bootstrap.md)
 
 ## Goal
 `PDT-…` / `BSK-…` / `CMD-…` id generation, unique and readable.
 
 ## Depends on
-- Task 03
+- [Task 03](03-app-bootstrap.md)
 
 ## Scope
 - [ ] `internal/id`: `New(prefix string) string` → `prefix + "-" + 6` Crockford base32 chars (`0-9A-Z` minus `I L O U`), source `crypto/rand`

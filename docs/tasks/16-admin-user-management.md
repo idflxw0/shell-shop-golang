@@ -1,13 +1,13 @@
 # Task 16 — Admin user management
 
 **Priority:** 16 · **Owner:** Dev A · **Block:** 4 · **Status:** not started
-**Blocked by:** Task 08
+**Blocked by:** [Task 08](08-role-middleware-and-seed.md)
 
 ## Goal
 Admin CRUD over users, including confirm.
 
 ## Depends on
-- Task 08 (requireAdmin), Task 04 (UserRepo)
+- [Task 08](08-role-middleware-and-seed.md) (requireAdmin), [Task 04](04-auth-schema-hashing-sessions.md) (UserRepo)
 
 ## Scope
 - [ ] `GET /admin/users` `?q=` → list (optional email substring filter); never return hash/salt

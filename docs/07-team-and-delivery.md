@@ -38,10 +38,10 @@ Calendar TBD. Six ordered blocks ≈ 6 units; map a unit to a week, or compress 
 
 | Penalty | Mitigation |
 |---|---|
-| Code non maîtrisé / inexplicable | Small design, no over-engineering, `docs/02-decisions.md` kept current |
+| Code non maîtrisé / inexplicable | Small design, no over-engineering, [02-decisions.md](02-decisions.md) kept current |
 | Utilisation abusive de l'IA | Write and understand the code yourselves; AI as reviewer/explainer only |
-| Frameworks hors Charmbracelet | See `docs/03-architecture.md` allowed/forbidden table; teacher Q for `pgx` |
-| Non-respect des fonctionnalités | Every user story mapped in `docs/01-overview.md`; no unrequested features |
+| Frameworks hors Charmbracelet | See [03-architecture.md](03-architecture.md) allowed/forbidden table; `pgx` approved by the teacher |
+| Non-respect des fonctionnalités | Every user story mapped in [01-overview.md](01-overview.md); no unrequested features |
 | Dépassement du temps de soutenance | Rehearse the demo script below, time it |
 | Livrable absent sur MyGES | Submit the ZIP on MyGES |
 | Lien Git au lieu d'un ZIP | Deliverable is a `.zip`, confirmed (B3) |

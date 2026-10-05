@@ -1,13 +1,13 @@
 # Task 02 — Docker infrastructure
 
 **Priority:** 02 · **Owner:** Dev B · **Block:** 0 · **Status:** not started
-**Blocked by:** Task 01
+**Blocked by:** [Task 01](01-repo-skeleton.md)
 
 ## Goal
 A `docker compose` stack that gives Postgres, Mailpit, and a Go dev container, so `go` never runs on the host.
 
 ## Depends on
-- Task 01
+- [Task 01](01-repo-skeleton.md)
 
 ## Scope
 - [ ] Keep the base `Dockerfile` (`golang:1.27.0-alpine3.24`, non-root `go` user, uid/gid 1000)
@@ -17,7 +17,7 @@ A `docker compose` stack that gives Postgres, Mailpit, and a Go dev container, s
   - [ ] `go` — `build: .`; `user: go`; `working_dir: /home/go`; bind-mount `.:/home/go`; `tty: true`; `stdin_open: true`; `depends_on: db (service_healthy)`; **publish ports `8080` (API), `2222` (SSH client), `2223` (SSH admin)** so the host can reach the API and `ssh -p 2222 localhost` works
   - [ ] dedicated bridge network
 - [ ] `postgres/init-db.sh` mounted into `/docker-entrypoint-initdb.d/` — `CREATE DATABASE "${POSTGRES_DB_TEST}"`
-- [ ] `.env.example` with every var from `docs/03-architecture.md` (Config table)
+- [ ] `.env.example` with every var from [03-architecture.md](../03-architecture.md) (Config table)
 - [ ] Model conventions on `pnz/vauban/docker/docker-compose.dev.yml` (already in this account)
 
 ## Done when

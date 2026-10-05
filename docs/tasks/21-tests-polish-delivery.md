@@ -12,7 +12,7 @@ Make it defensible and package the deliverable.
 ## Scope
 ### Tests
 - [ ] `internal/domain`: TTC rounding (incl. `.5` cases), status state machine (all allowed + a rejected), `ValidateCard` (Luhn pass/fail, expiry, CVC)
-- [ ] `internal/id`: format + uniqueness (from Task 09)
+- [ ] `internal/id`: format + uniqueness (from [Task 09](09-business-id-generator.md))
 - [ ] `internal/domain`: cart total
 - [ ] `internal/store`: migration runner applies once and is idempotent (against the test DB)
 - [ ] `go test ./...` green in the container
@@ -24,8 +24,8 @@ Make it defensible and package the deliverable.
 
 ### Docs / delivery
 - [ ] `README.md`: what it is, architecture diagram/summary, prerequisites (Docker only), `docker compose up`, run server / client / admin, `seed`, env vars, SSH ports, how to run tests
-- [ ] Finalise `docs/02-decisions.md` (record the teacher's answers to B1/B2/B3)
-- [ ] `docs/07-team-and-delivery.md` demo script rehearsed and timed
+- [ ] Finalise [02-decisions.md](../02-decisions.md) (B1/B2 recorded; record the B3 answer)
+- [ ] [07-team-and-delivery.md](../07-team-and-delivery.md) demo script rehearsed and timed
 - [ ] Build the ZIP: `git archive` or `zip -r`, excluding `.git` (optional), `.cache/`, `.config/`, binaries, `.env`
 - [ ] Verify: unzip into a fresh dir with only Docker installed → `docker compose up` + `go test ./...` both work
 
