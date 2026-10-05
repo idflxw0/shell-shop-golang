@@ -30,3 +30,13 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Go cache/config written by the container (HOME is the project dir)
+.cache/
+.config/
+
+# Build outputs and delivery archive
+/server
+/client
+/admin
+*.zip
