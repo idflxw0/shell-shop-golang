@@ -1,0 +1,26 @@
+# Task 04 — Auth: schema, password hashing, sessions
+
+**Priority:** 04 · **Owner:** Dev B (schema/repos) + Dev A (crypto) · **Block:** 1 · **Status:** not started
+**Blocked by:** Task 03
+
+## Goal
+The auth data layer: tables, pbkdf2 hashing, opaque session tokens.
+
+## Depends on
+- Task 03
+
+## Scope
+- [ ] `migrations/0001_auth.sql` — `users`, `sessions`, `verification_codes` per `docs/06-database-schema.md`
+- [ ] `internal/store`: `UserRepo` (create, byEmail, byID, setConfirmed, updatePassword), `SessionRepo` (create, byTokenHash, delete, deleteAllForUser), `VerificationCodeRepo` (create, latestValid, markUsed)
+- [ ] `internal/auth`: `HashPassword(pw) -> (hash, salt []byte)` and `VerifyPassword(pw, hash, salt) -> bool` using `crypto/pbkdf2` + `crypto/sha256`, `const pbkdf2Iters` (e.g. 210_000), 16-byte salt from `crypto/rand`
+- [ ] `internal/auth`: `NewSessionToken() -> (token string, hash []byte)` — 32 bytes `crypto/rand`, base64url; `hash = sha256(token)`; `const sessionTTL` (e.g. 720h)
+
+## Done when
+- `go test ./internal/auth/...` — hash/verify round-trip passes, wrong password fails, salts differ per call
+- Migration applies cleanly on both main and test DB
+- An integration test can create a user + session and fetch them back by hash
+
+## Notes / gotchas
+- Store **hash and salt as BYTEA**, not hex strings.
+- Never return `password_hash`/`password_salt` from any repo method used by the API layer — keep them on an internal struct.
+- `sessions.token_hash` is the PK; look up by hash, never store the raw token.

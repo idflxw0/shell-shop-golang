@@ -1,0 +1,27 @@
+# Task 15 — Order endpoints: client view + admin management
+
+**Priority:** 15 · **Owner:** Dev A · **Block:** 3 · **Status:** not started
+**Blocked by:** Task 13, Task 14, Task 08
+
+## Goal
+Clients read their own orders; admins change status and create orders on behalf of any user.
+
+## Depends on
+- Task 13, Task 14, Task 08
+
+## Scope
+- [ ] `GET /orders` (user) → caller's own orders, newest first (summary: business_id, status, total, created_at)
+- [ ] `GET /orders/{business_id}` (user) → full order incl. items + history; `404` if not caller's (admin may read any)
+- [ ] `PATCH /admin/orders/{business_id}/status` (admin) `{status, reason?}` → `ValidateStatusChange` → `OrderRepo.updateStatus`; `400` on bad transition or missing reason for `annulé`
+- [ ] `POST /admin/orders` (admin) `{user_id, items: [{product_id, qty}], status?}` → build order directly (snapshot from current products), no cart involved; default status `en attente`, reject terminal status as initial
+
+## Done when
+- Client sees only their orders; cannot mutate any
+- Admin walks an order `payé → en cours de livraison → livré`
+- Admin cancels an order with a reason; without a reason → `400`
+- Admin creates an order for another user; it appears in that user's `GET /orders`
+
+## Notes / gotchas
+- Reuse the snapshot builder from Task 14 for `POST /admin/orders`.
+- `changed_by` on every history row = the acting admin's user id.
+- Don't expose an edit-items or delete-order endpoint — orders are immutable except status.

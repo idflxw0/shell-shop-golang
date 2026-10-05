@@ -1,0 +1,79 @@
+# 02 — Decisions
+
+Every settled decision, with the reasoning so any team member can defend it. Keep this file current — it is the defense script.
+
+## Blockers — awaiting teacher
+
+### B1. Database driver
+> Le sujet impose `database/sql` « sans aucun autre framework ». Un driver PostgreSQL est indispensable. Peut-on utiliser `github.com/jackc/pgx/v5` uniquement comme driver (via `database/sql`, sans son API propre), ou faut-il rester sur `lib/pq` ? Un driver compte-t-il comme un « framework » interdit ?
+
+- **Impact:** import path only. All DB code goes through `database/sql`, so switching `pgx/v5/stdlib` ↔ `lib/pq` is a one-line driver-registration change.
+- **Assumption until answered:** use `github.com/jackc/pgx/v5/stdlib` (modern, maintained).
+
+### B2. Email sending
+> Pour l'authentification (code de confirmation, réinitialisation de mot de passe), on doit envoyer des e-mails. En dev on utilise Mailpit via `net/smtp` (stdlib). En prod on voudrait appeler l'API REST de Resend directement avec `net/http` (une simple requête POST, pas de SDK). Est-ce accepté, ou attendez-vous que la partie e-mail soit entièrement simulée (code affiché en logs) ?
+
+- **Impact:** whether the `resend` mailer implementation exists at all.
+- **Hard-blocks:** Task 06 (Resend path). Everything else proceeds — dev uses Mailpit, and codes are **also written to the server log** regardless of the answer.
+- **Assumption until answered:** build the `Mailer` interface + SMTP (Mailpit) + log implementations now; add the Resend REST implementation only if approved.
+
+### B3. Deliverable format (confirm, not a real question)
+> Le livrable est bien une archive ZIP déposée sur MyGES, et non un lien Git ?
+- Explicit penalty line in the subject. Confirm once.
+
+## Locked decisions
+
+### Language / runtime
+- **Go 1.27, in Docker, for everyone.** `go.mod` → `go 1.27`. Host Go version is irrelevant; all `go` commands run via `docker compose`.
+- **Password hashing = `crypto/pbkdf2` (stdlib, Go 1.24+).** `pbkdf2.Key(sha256.New, []byte(password), salt, iterations, 32)`, per-user random 16-byte salt from `crypto/rand`, fixed iteration count constant. No `golang.org/x/crypto`.
+
+### HTTP / framework boundary
+- API server uses **`net/http`** only, including the Go 1.22+ `ServeMux` method+pattern routing.
+- **No** web framework, router lib, ORM, or CLI framework. CLI arg parsing = stdlib `flag`. See [03-architecture.md](03-architecture.md).
+
+### Persistence
+- **PostgreSQL in Docker**, accessed only through `database/sql`.
+- Migrations = plain numbered `.sql` files + a ~40-line runner tracking applied files in `schema_migrations`. No goose/golang-migrate.
+- A second **test database** is created by `postgres/init-db.sh`.
+- Postgres features used (all "just SQL"): `CHECK` constraints for enums, `UNIQUE` indexes, a `GENERATED ALWAYS AS ... STORED` column for `price_ttc_cents`, `BIGINT GENERATED ALWAYS AS IDENTITY` PKs.
+
+### Money / TVA
+- **Integer cents everywhere** (`*_cents BIGINT`), currency EUR.
+- **TVA fixed at 20%** (France only). One constant `TVARate = 0.20`.
+- `TTC = round_half_up(HT_cents × 120 / 100)`. HT is canonical; TTC is a generated column.
+
+### Auth
+- **Opaque session token** (32 random bytes, base64url), stored **hashed** (`sha256`) in a `sessions` table with `expires_at`. No JWT library.
+- Login/admin share one `/auth/login`; `users.role` is `client` | `admin`; admin routes behind a `requireAdmin` middleware (403 for clients).
+- First admin created by a `cmd/server seed` subcommand from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+
+### Email flows
+- Dev: **Mailpit** via `net/smtp` (`SMTP_ADDR=mailpit:1025`), web UI at `:8025`.
+- Prod: **Resend REST** via `net/http` (pending B2).
+- Confirmation + reset codes: random **6-digit**, **15-minute** expiry, **single-use**, invalidated on use; resend is throttled. Codes also logged server-side.
+
+### Cart / orders
+- **One active cart per user** (`carts.user_id` UNIQUE), created lazily. After successful payment: items cleared **and a fresh `BSK-` id assigned**; the order stores the paid basket's id in `orders.basket_id`. So each `BSK-` id identifies exactly one paid basket.
+- **Payment creates the order directly in `payé`** (card validated synchronously, no async processor) — `en attente` is used for admin-created orders. Be ready to justify this at the defense.
+- **Order = immutable snapshot**: `order_items` store name + unit HT + unit TTC + qty captured at payment time (not just a product FK).
+- Post-creation, **only `status` changes**, and only by an admin. Client order view is **read-only**.
+- `order_status_history` row written on every status change (audit).
+- **Status state machine** in [04-domain-model.md](04-domain-model.md#order-status-state-machine). `livré` and `annulé` are terminal; `annulé` requires a reason.
+- Admin can create an order for any user **without a cart**.
+
+### Product search
+- One `q` param: case-insensitive substring (`ILIKE`) on name / description / category; if `q` parses as a number, also match `price_ht_cents` or `price_ttc_cents` exactly.
+- Optional structured filters: `category`, `min_price`, `max_price` (cents).
+
+### Charmbracelet
+- Use the **v2** libraries under `charm.land`: `charm.land/bubbletea/v2`, `bubbles/v2`, `huh/v2`, `lipgloss/v2`, `wish/v2`. Never the v1 `github.com/charmbracelet/...` paths. See [03-architecture.md](03-architecture.md#charmbracelet-versions).
+
+### SSH
+- **`wish`** (Charmbracelet) = transport only. **No SSH key auth** — accept connections, the app's own login gates everything.
+- Two ports: **2222 = client TUI**, **2223 = admin TUI**, hosting the exact same bubbletea programs.
+
+### Scope discipline
+- No stock/inventory, no product images, no categories table, no self-service order cancellation (not in the subject). Adding unrequested features risks the "non-respect des fonctionnalités" penalty.
+
+## Deliverable
+- **ZIP archive** on MyGES (not a git link). Contents: code, `README`, `docker-compose.yaml`, `Dockerfile`, `migrations/`, `docs/`. Exclude `.cache/`, `.config/`, built binaries, `.env`.
