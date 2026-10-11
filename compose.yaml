@@ -30,7 +30,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-shell-shop-db}
       POSTGRES_DB_TEST: ${POSTGRES_DB_TEST:-shell-shop-db_test}
     ports:
-      - "5432:5432"
+      - "5433:5432" # host 5433 (5432 is often taken by other projects); inside Docker it stays database:5432
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh

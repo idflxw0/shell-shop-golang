@@ -1,0 +1,30 @@
+// Package config loads the configuration from environment variables.
+package config
+
+import (
+	"errors"
+	"os"
+)
+
+type Config struct {
+	ListenAddr  string
+	DatabaseURL string
+	SMTPAddr    string
+}
+
+func Load() (Config, error) {
+	var cfg Config
+	cfg.ListenAddr = os.Getenv("LISTEN_ADDR")
+	if cfg.ListenAddr == "" {
+		cfg.ListenAddr = ":8080" // Default listen address
+	}
+	cfg.SMTPAddr = os.Getenv("SMTP_ADDR")
+	if cfg.SMTPAddr == "" {
+		cfg.SMTPAddr = "mailpit:1025" // Default SMTP address
+	}
+	cfg.DatabaseURL = os.Getenv("DATABASE_URL")
+	if cfg.DatabaseURL == "" {
+		return Config{}, errors.New("DATABASE_URL environment variable is not set")
+	}
+	return cfg, nil
+}

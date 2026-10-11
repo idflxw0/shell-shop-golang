@@ -12,13 +12,13 @@ A `docker compose` stack that gives Postgres, Mailpit, and a Go dev container, s
 ## Scope
 - [x] Keep the base `Dockerfile` (`golang:1.27.0-alpine3.24`, non-root `go` user, uid/gid 1000) ✅ 2026-10-05
 - [x] Rewrite `compose.yaml` with services: ✅ 2026-10-05
-  - [x] `database` (service name; hostname `database` inside the network) — `postgres:17-alpine`; `POSTGRES_USER/PASSWORD/DB` + `POSTGRES_DB_TEST` env with `:-` fallbacks; `pg_isready` healthcheck; named volume `postgres_data`; port `5432` ✅ 2026-10-05
+  - [x] `database` (service name; hostname `database` inside the network) — `postgres:17-alpine`; `POSTGRES_USER/PASSWORD/DB` + `POSTGRES_DB_TEST` env with `:-` fallbacks; `pg_isready` healthcheck; named volume `postgres_data`; host port `5433` → container `5432` ✅ 2026-10-05
   - [x] `mailpit` — `axllent/mailpit`; ports `1025` (SMTP) + `8025` (web UI) ✅ 2026-10-05
   - [x] `go` — `build: .`; `user: go`; `working_dir: /home/go`; bind-mount `.:/home/go`; `tty: true`; `stdin_open: true`; `depends_on: db (service_healthy)`; **publish ports `8080` (API), `2222` (SSH client), `2223` (SSH admin)** so the host can reach the API and `ssh -p 2222 localhost` works ✅ 2026-10-05
   - [x] dedicated bridge network ✅ 2026-10-05
 - [x] `postgres/init-db.sh` mounted into `/docker-entrypoint-initdb.d/` — `CREATE DATABASE "${POSTGRES_DB_TEST}"` ✅ 2026-10-05
 - [x] `.env.example` with every var from [03-architecture.md](../03-architecture.md) (Config table) ✅ 2026-10-05
-- [ ] Model conventions on `pnz/vauban/docker/docker-compose.dev.yml` (already in this account)
+- [x] Model conventions on `pnz/vauban/docker/docker-compose.dev.yml` (already in this account) ✅ 2026-10-05
 
 ## Done when
 - `docker compose up -d` → `db` reports healthy, Mailpit UI reachable at `http://localhost:8025`
