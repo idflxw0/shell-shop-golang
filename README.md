@@ -10,7 +10,36 @@ Everything is in [`docs/`](docs/README.md): overview, decisions, architecture, d
 
 ## Quick start
 
-Requires Docker only; every `go` command runs in the container.
+Requires Docker and `make` only; every `go` command runs in the container.
+
+```sh
+make up      # start go + database + mailpit
+make build   # compile all packages
+make help    # list every shortcut
+```
+
+### Make targets
+
+| Target | Description |
+| --- | --- |
+| `make up` / `make down` | Start / stop the compose services (database data is kept) |
+| `make ps` / `make logs` | Container status / follow logs (`SERVICE=go` to target one) |
+| `make sh` | Shell inside the `go` container |
+| `make version` | Go version inside the container |
+| `make fmt` / `make vet` | Format / static checks |
+| `make test` / `make cover` | Run the tests / with coverage |
+| `make build` / `make tidy` | Compile all packages / sync `go.mod` |
+| `make run-server` | Run the HTTP API |
+| `make run-client` / `make run-admin` | Run the client / admin TUI |
+| `make db` | Open `psql` on the dev database |
+
+Anything else can be run with:
+
+```sh
+make go ARGS="test ./internal/store"
+```
+
+Without `make`:
 
 ```sh
 docker compose up -d
