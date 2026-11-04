@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"log"
-	"os"
 
 	"github.com/idflxw0/shell-shop-golang/internal/config"
 	"github.com/idflxw0/shell-shop-golang/internal/store"
@@ -22,7 +21,7 @@ func main() {
 
 	defer db.Close()
 
-	n, err := store.Migrate(db, os.DirFS("tmp-migrations"))
+	n, err := store.MigrateEmbedded(db)
 	if err != nil {
 		log.Fatal(err)
 	}

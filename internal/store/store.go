@@ -3,6 +3,7 @@ package store
 
 import (
 	"database/sql"
+	"embed"
 	"fmt"
 	"io/fs"
 	"strings"
@@ -10,6 +11,9 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
+
+//go:embed all:migrations
+var migrationsFS embed.FS
 
 // Open connects to PostgreSQL using the given DSN and returns a ready-to-use
 // connection pool. It fails if the database cannot be reached.
@@ -101,4 +105,13 @@ func Migrate(db *sql.DB, fsys fs.FS) (int, error) {
 	}
 
 	return applied, nil
+}
+
+// it applies the migrations that are embedded in the binary.
+func MigrateEmbedded(db *sql.DB) (int, error) {
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		return 0, err
+	}
+	return Migrate(db, sub)
 }
