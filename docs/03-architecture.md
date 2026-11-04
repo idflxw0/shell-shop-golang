@@ -37,7 +37,7 @@ internal/tui/client   bubbletea models for the client app
 internal/tui/admin    bubbletea models for the admin app
 internal/ssh      wish server wiring (hosts tui/client and tui/admin)
 
-migrations/       0001_*.sql, 0002_*.sql, ... applied in order at server start
+internal/store/migrations/   0001_*.sql, 0002_*.sql, ... applied in order at server start
 postgres/init-db.sh   creates the test database
 docs/
 ```

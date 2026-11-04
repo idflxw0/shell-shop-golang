@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"log"
+	"net/http"
 
+	"github.com/idflxw0/shell-shop-golang/internal/api"
 	"github.com/idflxw0/shell-shop-golang/internal/config"
 	"github.com/idflxw0/shell-shop-golang/internal/store"
 )
@@ -27,4 +29,8 @@ func main() {
 	}
 
 	fmt.Println("migrations applied: ", n)
+
+	router := api.NewRouter()
+	log.Printf("listening on %s", cfg.ListenAddr)
+	log.Fatal(http.ListenAndServe(cfg.ListenAddr, router))
 }
