@@ -4,8 +4,8 @@ PostgreSQL, accessed only through `database/sql`. All prices are `BIGINT` cents.
 
 ## Migration runner
 
-- Files: `internal/store/migrations/NNNN_name.sql`, zero-padded, applied in filename order, embedded in the binary with `//go:embed` (it cannot reach outside the `store` package folder).
-- Runner (in `internal/store`): on server start, `CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT now())`, then for each file not in the table, execute it inside a transaction and record the version. ~40 lines, no external lib.
+- Files: `internal/repository/migrations/NNNN_name.sql`, zero-padded, applied in filename order, embedded in the binary with `//go:embed` (it cannot reach outside the `store` package folder).
+- Runner (in `internal/repository`): on server start, `CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT now())`, then for each file not in the table, execute it inside a transaction and record the version. ~40 lines, no external lib.
 - Idempotent: re-running the server re-applies nothing.
 - Test DB (`TEST_DATABASE_URL`, created by `postgres/init-db.sh`) gets the same runner in test setup.
 

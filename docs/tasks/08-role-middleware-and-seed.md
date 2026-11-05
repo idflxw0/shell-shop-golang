@@ -10,7 +10,7 @@ Admin gating on routes, and a repeatable way to get a working admin + demo data.
 - [Task 04](04-auth-schema-hashing-sessions.md) (users), [Task 03](03-app-bootstrap.md) (server wiring)
 
 ## Scope
-- [ ] `internal/api`: `requireAdmin` middleware — expects `authMiddleware` ran first, `403` unless `user.Role == "admin"`
+- [ ] `internal/handler`: `requireAdmin` middleware — expects `authMiddleware` ran first, `403` unless `user.Role == "admin"`
 - [ ] `cmd/server seed` subcommand (`flag`-dispatched):
   - [ ] upsert an admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD`, `confirmed=true`, `role=admin`
   - [ ] insert ~10 sample products across 3–4 categories with varied prices (idempotent: skip if a product `business_id`/name already present, or `TRUNCATE`+reinsert behind a `--reset` flag)

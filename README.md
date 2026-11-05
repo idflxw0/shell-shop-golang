@@ -36,7 +36,7 @@ make help    # list every shortcut
 Anything else can be run with:
 
 ```sh
-make go ARGS="test ./internal/store"
+make go ARGS="test ./internal/repository"
 ```
 
 Without `make`:

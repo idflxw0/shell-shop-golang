@@ -11,8 +11,8 @@ The data layer for products and carts.
 
 ## Scope
 - [ ] `migrations/0002_catalog.sql` — `products` (with the `price_ttc_cents` GENERATED column), `carts`, `cart_items`; indexes on `products(category)` and `products(price_ttc_cents)` — see [06-database-schema.md](../06-database-schema.md)
-- [ ] `internal/store`: `ProductRepo` — `create(p)`, `byBusinessID`, `search(params)` (see [Task 11](11-product-endpoints.md) for the query), `getForOrderSnapshot(ids)`
-- [ ] `internal/store`: `CartRepo` — `getOrCreate(userID)` (assigns `BSK-` id), `withItems(cartID)`, `upsertItem(cartID, productID, qty)`, `setItemQty`, `removeItem`, `clear(cartID)`, `rotateBusinessID(cartID)` (new `BSK-` id after payment)
+- [ ] `internal/repository`: `ProductRepo` — `create(p)`, `byBusinessID`, `search(params)` (see [Task 11](11-product-endpoints.md) for the query), `getForOrderSnapshot(ids)`
+- [ ] `internal/repository`: `CartRepo` — `getOrCreate(userID)` (assigns `BSK-` id), `withItems(cartID)`, `upsertItem(cartID, productID, qty)`, `setItemQty`, `removeItem`, `clear(cartID)`, `rotateBusinessID(cartID)` (new `BSK-` id after payment)
 - [ ] `internal/domain`: `Cart.TotalTTC()` helper (sum of `unit_ttc * qty`)
 
 ## Done when

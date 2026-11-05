@@ -4,7 +4,7 @@
 
 | | **Dev A — server & domain** | **Dev B — data & infra** |
 |---|---|---|
-| Owns | `internal/api`, `internal/domain`, `internal/auth`, `internal/id` (logic), HTTP handlers, middleware, routing | `internal/store` (migrations, repos, runner), `docker-compose`, `Dockerfile`, `postgres/init-db.sh`, `cmd/server seed`, `internal/mail` |
+| Owns | `internal/handler`, `internal/domain`, `internal/auth`, `internal/id` (logic), HTTP handlers, middleware, routing | `internal/repository` (migrations, repos, runner), `docker-compose`, `Dockerfile`, `postgres/init-db.sh`, `cmd/server seed`, `internal/mail` |
 | TUI phase | `internal/tui/client` | `internal/tui/admin` |
 | Shared | `internal/apiclient` (design together), `internal/ssh` (wish), tests, `README`, `docs/`, demo rehearsal, ZIP |
 

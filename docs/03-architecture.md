@@ -26,10 +26,11 @@ cmd/client        client TUI binary
 cmd/admin         admin TUI binary
 
 internal/config   env-var config loader (os.Getenv), no viper
-internal/store    database/sql: connection, migration runner, repositories
-internal/domain   entities + business rules (TTC calc, status state machine, validation)
+internal/domain   entities, business rules (TTC calc, status state machine, validation), sentinel errors, and the repository/service interfaces. Imports nothing from the project; no json tags
+internal/service  use cases (AuthService, CartService, OrderService...); depends on domain interfaces only
+internal/repository  database/sql: connection, migration runner, repository implementations of the domain interfaces
 internal/id       business-id generator (PDT-/BSK-/CMD-)
-internal/api      http handlers, routing (net/http ServeMux), middleware, JSON
+internal/handler  http handlers (thin), routing (net/http ServeMux), middleware, dto/ (request/response structs + mapping to domain)
 internal/auth     pbkdf2 hashing, session token generation
 internal/mail     Mailer interface + smtp (Mailpit) / log impls
 internal/apiclient  typed HTTP client used by both TUIs
@@ -37,7 +38,7 @@ internal/tui/client   bubbletea models for the client app
 internal/tui/admin    bubbletea models for the admin app
 internal/ssh      wish server wiring (hosts tui/client and tui/admin)
 
-internal/store/migrations/   0001_*.sql, 0002_*.sql, ... applied in order at server start
+internal/repository/migrations/   0001_*.sql, 0002_*.sql, ... applied in order at server start
 postgres/init-db.sh   creates the test database
 docs/
 ```
@@ -59,11 +60,32 @@ docs/
 TUI (terminal or SSH)
   └─ internal/apiclient   (typed methods, Bearer token)
        └─ HTTP/JSON
-            └─ internal/api    (ServeMux → handler → middleware: auth, requireAdmin)
-                 └─ internal/domain   (rules, validation, state machine)
-                      └─ internal/store   (database/sql repositories)
-                           └─ PostgreSQL
+            └─ internal/handler      (ServeMux → middleware: auth, requireAdmin → handler → dto)
+                 └─ internal/service    (use cases)
+                      └─ internal/domain      (entities, rules, interfaces)
+                           ▲
+                           └─ internal/repository   (database/sql, implements the domain interfaces)
+                                └─ PostgreSQL
 ```
+
+## Layers and dependency rules
+
+Clean-architecture style, adapted to Go. Imports only point inward:
+
+| Layer | Package | May import | Must never import |
+|---|---|---|---|
+| Entities + contracts | `internal/domain` | stdlib only | any other project package |
+| Use cases | `internal/service` | `domain` | `handler`, `repository`, `net/http`, `database/sql` |
+| Delivery (HTTP) | `internal/handler` | `service`, `domain` | `repository`, `database/sql` |
+| Persistence | `internal/repository` | `domain` | `service`, `handler` |
+| Wiring | `cmd/server` | everything | — |
+
+- **Interfaces live in `domain`** (`UserRepository`, `AuthService`, ...). Go interfaces are satisfied implicitly, so `repository` implements them without importing anything extra and the dependency points inward.
+- **Wiring is manual** in `cmd/server/main.go`: `repository.NewUserRepo(db)` → `service.NewAuthService(repo)` → `handler.NewAuthHandler(svc)`. No DI container.
+- **DTOs** (with `json` tags) live in `internal/handler/dto`; `domain` entities carry no tags. Handlers map dto ⇄ domain.
+- **Errors:** `domain` defines sentinel errors (`ErrNotFound`, `ErrEmailTaken`, ...). `repository` translates SQL errors into them; `handler` translates them into HTTP status codes.
+- **`context.Context`** is the first parameter of every service and repository method (`QueryRowContext`, `ExecContext`).
+- SQL lives only in `repository`; HTTP only in `handler`; business rules in `domain` / `service`.
 
 The API server is the **only** process that touches the database. Both TUIs and both SSH ports go through the same API — that is what makes "toutes les fonctionnalités via SSH" nearly free.
 

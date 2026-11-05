@@ -11,7 +11,7 @@ The order data layer and the transition rules.
 
 ## Scope
 - [ ] `migrations/0003_orders.sql` — `orders`, `order_items`, `order_status_history` per [06-database-schema.md](../06-database-schema.md)
-- [ ] `internal/store`: `OrderRepo` — `create(order, items, basketID, initialStatus, changedBy)` (writes order + items + a history row with `from_status = NULL`), `byBusinessID`, `listForUser(userID)`, `updateStatus(orderID, from, to, reason, changedBy)` (order row + history row, in one tx)
+- [ ] `internal/repository`: `OrderRepo` — `create(order, items, basketID, initialStatus, changedBy)` (writes order + items + a history row with `from_status = NULL`), `byBusinessID`, `listForUser(userID)`, `updateStatus(orderID, from, to, reason, changedBy)` (order row + history row, in one tx)
 - [ ] `internal/domain`: `type Status string` + `var allowedTransitions map[Status][]Status` + `CanTransition(from, to) bool` + `IsTerminal(s) bool` (see [04-domain-model.md](../04-domain-model.md))
 - [ ] `internal/domain`: `ValidateStatusChange(from, to, reason)` → error (`annulé` requires non-empty reason; transition must be allowed)
 

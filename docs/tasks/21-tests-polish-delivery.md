@@ -14,7 +14,7 @@ Make it defensible and package the deliverable.
 - [ ] `internal/domain`: TTC rounding (incl. `.5` cases), status state machine (all allowed + a rejected), `ValidateCard` (Luhn pass/fail, expiry, CVC)
 - [ ] `internal/id`: format + uniqueness (from [Task 09](09-business-id-generator.md))
 - [ ] `internal/domain`: cart total
-- [ ] `internal/store`: migration runner applies once and is idempotent (against the test DB)
+- [ ] `internal/repository`: migration runner applies once and is idempotent (against the test DB)
 - [ ] `go test ./...` green in the container
 
 ### Polish
