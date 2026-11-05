@@ -1,5 +1,5 @@
-// Package store handles the PostgreSQL connection, migrations and repositories via database/sql.
-package store
+// Package repository handles the PostgreSQL connection, migrations and repositories via database/sql.
+package repository
 
 import (
 	"database/sql"

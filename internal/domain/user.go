@@ -6,12 +6,12 @@ import (
 
 // User represents a user in the system.
 type User struct {
-	ID        int64     `json:"id"`
-	Username  string    `json:"username"`
-	FirstName string    `json:"first_name"`
-	LastName  string    `json:"last_name"`
-	Email     string    `json:"email"`
-	Role      string    `json:"role"`
-	Confirmed bool      `json:"confirmed"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        int64    
+	Username  string   
+	FirstName string   
+	LastName  string   
+	Email     string   
+	Role      string   
+	Confirmed bool     
+	CreatedAt time.Time
 }

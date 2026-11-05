@@ -5,9 +5,9 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/idflxw0/shell-shop-golang/internal/api"
+	"github.com/idflxw0/shell-shop-golang/internal/handler"
 	"github.com/idflxw0/shell-shop-golang/internal/config"
-	"github.com/idflxw0/shell-shop-golang/internal/store"
+	"github.com/idflxw0/shell-shop-golang/internal/repository"
 )
 
 func main() {
@@ -16,21 +16,21 @@ func main() {
 		log.Fatal(err)
 	}
 
-	db, err := store.Open(cfg.DatabaseURL)
+	db, err := repository.Open(cfg.DatabaseURL)
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	defer db.Close()
 
-	n, err := store.MigrateEmbedded(db)
+	n, err := repository.MigrateEmbedded(db)
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	fmt.Println("migrations applied: ", n)
 
-	router := api.NewRouter()
+	router := handler.NewRouter()
 	log.Printf("listening on %s", cfg.ListenAddr)
 	log.Fatal(http.ListenAndServe(cfg.ListenAddr, router))
 }
