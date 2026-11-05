@@ -5,8 +5,8 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/idflxw0/shell-shop-golang/internal/handler"
 	"github.com/idflxw0/shell-shop-golang/internal/config"
+	"github.com/idflxw0/shell-shop-golang/internal/handler"
 	"github.com/idflxw0/shell-shop-golang/internal/repository"
 )
 

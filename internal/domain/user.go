@@ -4,14 +4,14 @@ import (
 	"time"
 )
 
-// User represents a user in the system.
+// User represents a user of the shop. It never carries the password hash or salt.
 type User struct {
-	ID        int64    
-	Username  string   
-	FirstName string   
-	LastName  string   
-	Email     string   
-	Role      string   
-	Confirmed bool     
+	ID        int64
+	Username  string
+	FirstName string
+	LastName  string
+	Email     string
+	Role      string
+	Confirmed bool
 	CreatedAt time.Time
 }
