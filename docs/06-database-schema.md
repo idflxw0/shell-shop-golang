@@ -15,12 +15,16 @@ PostgreSQL, accessed only through `database/sql`. All prices are `BIGINT` cents.
 | Column | Type | Constraints |
 |---|---|---|
 | `id` | BIGINT | `GENERATED ALWAYS AS IDENTITY PRIMARY KEY` |
+| `username` | TEXT | `UNIQUE NOT NULL` |
+| `first_name` | TEXT | `NOT NULL` |
+| `last_name` | TEXT | `NOT NULL` |
 | `email` | TEXT | `UNIQUE NOT NULL`, stored lower-cased (or `CITEXT`) |
 | `password_hash` | BYTEA | `NOT NULL` |
 | `password_salt` | BYTEA | `NOT NULL` |
 | `role` | TEXT | `NOT NULL CHECK (role IN ('client','admin'))` |
 | `confirmed` | BOOLEAN | `NOT NULL DEFAULT false` |
 | `created_at` | TIMESTAMPTZ | `NOT NULL DEFAULT now()` |
+| `updated_at` | TIMESTAMPTZ | `NOT NULL DEFAULT now()` (not maintained by the app yet) |
 
 ### `sessions`
 | Column | Type | Constraints |

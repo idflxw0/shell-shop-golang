@@ -6,6 +6,8 @@
 | Field | Notes |
 |---|---|
 | `id` | internal BIGINT identity |
+| `username` | unique, shown in the shop instead of the email |
+| `first_name`, `last_name` | required at registration |
 | `email` | unique, case-insensitive |
 | `password_hash`, `password_salt` | pbkdf2-sha256, per-user 16-byte salt |
 | `role` | `client` \| `admin` |

@@ -9,7 +9,7 @@ Write this file's endpoints down before coding handlers — it is the paralleliz
 
 | Method | Path | Auth | Request | Response |
 |---|---|---|---|---|
-| POST | `/auth/register` | — | `{email, password}` | `201 {user_id}` — creates unconfirmed user, sends confirm code |
+| POST | `/auth/register` | — | `{email, password, username, first_name, last_name}` | `201 {user_id}` — creates unconfirmed user, sends confirm code |
 | POST | `/auth/confirm` | — | `{email, code}` | `200` — marks user confirmed |
 | POST | `/auth/confirm/resend` | — | `{email}` | `202` — throttled |
 | POST | `/auth/login` | — | `{email, password}` | `200 {token, role}` — 403 if not confirmed |
@@ -57,12 +57,12 @@ Search semantics: `q` → `ILIKE '%q%'` on name/description/category; if `q` par
 | Method | Path | Auth | Request | Response |
 |---|---|---|---|---|
 | GET | `/admin/users` | admin | `?q=` | `200 {users: [User]}` |
-| POST | `/admin/users` | admin | `{email, password, role, confirmed?}` | `201 User` |
-| PATCH | `/admin/users/{id}` | admin | `{email?, role?, confirmed?, password?}` | `200 User` |
+| POST | `/admin/users` | admin | `{email, password, username, first_name, last_name, role, confirmed?}` | `201 User` |
+| PATCH | `/admin/users/{id}` | admin | `{email?, username?, first_name?, last_name?, role?, confirmed?, password?}` | `200 User` |
 | DELETE | `/admin/users/{id}` | admin | — | `204` |
 | POST | `/admin/users/{id}/confirm` | admin | — | `200 User` |
 
-`User = {id, email, role, confirmed, created_at}` — never returns hash/salt.
+`User = {id, username, first_name, last_name, email, role, confirmed, created_at}` — never returns hash/salt.
 
 ## Health
 
