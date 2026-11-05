@@ -11,7 +11,7 @@ GO_TTY := $(DC) exec go go
 # Optional: restrict `logs` / `restart` to one service, e.g. make logs SERVICE=go
 SERVICE ?=
 
-.PHONY: help up down restart ps logs sh version fmt vet test cover build tidy run-server run-client run-admin db go
+.PHONY: help up down restart ps logs sh version fmt vet test cover build tidy run-server run-client run-admin db db-reset db-query go
 
 # ---------------------------------------------------------------- Compose
 
@@ -79,3 +79,9 @@ go: ## Run any Go command: make go ARGS="test ./..."
 
 db: ## Open psql on the dev database
 	$(DC) exec database sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+
+db-reset: ## Wipe the dev database (drops every table, dev only)
+	$(DC) exec -T database sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"'
+
+db-query: ## Run one SQL query: make db-query SQL="SELECT * FROM users"
+	$(DC) exec -T database sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "$(SQL)"'
