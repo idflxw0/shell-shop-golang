@@ -148,4 +148,27 @@ func (r *UserRepo) SetConfirmed(ctx context.Context, id int64) error {
 	return nil
 }
 
+// UpdatePassword replaces a user's password hash and salt. It returns ErrNotFound if the user does not exist.
+func (r *UserRepo) UpdatePassword(ctx context.Context, id int64, hash, salt []byte) error {
+	const query = `UPDATE users SET password_hash = $1, password_salt = $2 WHERE id = $3`
+
+	res, err := r.db.ExecContext(ctx, query, hash, salt, id)
+
+	if err != nil {
+		return err
+	}
+
+	n, err := res.RowsAffected()
+
+	if err != nil {
+		return err
+	}
+
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+
+	return nil
+}
+
 var _ domain.UserRepository = (*UserRepo)(nil)
