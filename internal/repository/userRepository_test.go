@@ -144,3 +144,30 @@ func TestUserRepo_SetConfirmedAndUpdatePassword(t *testing.T) {
 		t.Errorf("SetConfirmed on unknown id: got %v, want ErrNotFound", err)
 	}
 }
+
+func TestUserRepo_CreateDuplicates(t *testing.T) {
+	db := newTestDB(t)
+	repo := NewUserRepo(db)
+	ctx := context.Background()
+
+	base := domain.NewUser{
+		Username: "carol", FirstName: "Carol", LastName: "Petit",
+		Email: "carol@example.com", Role: "client",
+		PasswordHash: []byte("h"), PasswordSalt: []byte("s"),
+	}
+	if _, err := repo.Create(ctx, base); err != nil {
+		t.Fatal(err)
+	}
+
+	sameEmail := base
+	sameEmail.Username = "carol2"
+	if _, err := repo.Create(ctx, sameEmail); !errors.Is(err, domain.ErrEmailTaken) {
+		t.Errorf("same email: got %v, want ErrEmailTaken", err)
+	}
+
+	sameUsername := base
+	sameUsername.Email = "other@example.com"
+	if _, err := repo.Create(ctx, sameUsername); !errors.Is(err, domain.ErrUsernameTaken) {
+		t.Errorf("same username: got %v, want ErrUsernameTaken", err)
+	}
+}

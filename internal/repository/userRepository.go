@@ -2,9 +2,9 @@ package repository
 
 import (
 	"context"
-	"errors"
-
 	"database/sql"
+	"errors"
+	"strings"
 
 	"github.com/idflxw0/shell-shop-golang/internal/domain"
 )
@@ -15,6 +15,19 @@ type UserRepo struct {
 
 func NewUserRepo(db *sql.DB) *UserRepo {
 	return &UserRepo{db: db}
+}
+
+func translateCreateError(err error) error {
+	var se interface{ SQLState() string }
+	if errors.As(err, &se) && se.SQLState() == "23505" {
+		switch {
+		case strings.Contains(err.Error(), "users_email_key"):
+			return domain.ErrEmailTaken
+		case strings.Contains(err.Error(), "users_username_key"):
+			return domain.ErrUsernameTaken
+		}
+	}
+	return err
 }
 
 // Create inserts a new user and returns it as stored (id, confirmed and created_at filled in).
@@ -41,8 +54,9 @@ func (r *UserRepo) Create(ctx context.Context, nu domain.NewUser) (domain.User, 
 	)
 
 	if err != nil {
-		return domain.User{}, err
+		return domain.User{}, translateCreateError(err)
 	}
+
 	return u, nil
 }
 
