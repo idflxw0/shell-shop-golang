@@ -46,8 +46,8 @@ func (r *UserRepo) Create(ctx context.Context, nu domain.NewUser) (domain.User, 
 	return u, nil
 }
 
-// GetById retrieves a user by its id.
-func (r *UserRepo) GetById(ctx context.Context, id int64) (domain.User, error) {
+// FindByID retrieves a user by its id.
+func (r *UserRepo) FindByID(ctx context.Context, id int64) (domain.User, error) {
 	const query = `SELECT id, username, first_name, last_name, email, role, confirmed, created_at FROM users WHERE id = $1`
 
 	var u domain.User
@@ -65,7 +65,87 @@ func (r *UserRepo) GetById(ctx context.Context, id int64) (domain.User, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.User{}, domain.ErrNotFound
 	}
+
+	if err != nil {
+		return domain.User{}, err
+	}
+
 	return u, nil
+}
+
+// FindByEmail retrieves a user by its email.
+func (r *UserRepo) FindByEmail(ctx context.Context, email string) (domain.User, error) {
+	const query = `SELECT id, username, first_name, last_name, email, role, confirmed, created_at FROM users WHERE email = $1`
+
+	var u domain.User
+	err := r.db.QueryRowContext(ctx, query, email).Scan(
+		&u.ID,
+		&u.Username,
+		&u.FirstName,
+		&u.LastName,
+		&u.Email,
+		&u.Role,
+		&u.Confirmed,
+		&u.CreatedAt,
+	)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.User{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return domain.User{}, err
+	}
+	return u, nil
+}
+
+// FindCredentialsByEmail returns a user with the secrets needed to verify a login.
+func (r *UserRepo) FindCredentialsByEmail(ctx context.Context, email string) (domain.UserCredentials, error) {
+	const query = `SELECT id, username, first_name, last_name, email, role, confirmed, created_at, password_hash, password_salt FROM users WHERE email = $1`
+
+	var c domain.UserCredentials
+	err := r.db.QueryRowContext(ctx, query, email).Scan(
+		&c.User.ID,
+		&c.User.Username,
+		&c.User.FirstName,
+		&c.User.LastName,
+		&c.User.Email,
+		&c.User.Role,
+		&c.User.Confirmed,
+		&c.User.CreatedAt,
+		&c.PasswordHash,
+		&c.PasswordSalt,
+	)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.UserCredentials{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return domain.UserCredentials{}, err
+	}
+	return c, nil
+}
+
+// SetConfirmed marks a user's account as confirmed. It returns ErrNotFound if the user does not exist.
+func (r *UserRepo) SetConfirmed(ctx context.Context, id int64) error {
+	const query = `UPDATE users SET confirmed = true WHERE id = $1`
+
+	res, err := r.db.ExecContext(ctx, query, id)
+
+	if err != nil {
+		return err
+	}
+
+	n, err := res.RowsAffected()
+
+	if err != nil {
+		return err
+	}
+
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+
+	return nil
 }
 
 var _ domain.UserRepository = (*UserRepo)(nil)
