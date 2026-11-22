@@ -7,11 +7,13 @@ import (
 )
 
 type Config struct {
-	ListenAddr   string
-	DatabaseURL  string
-	SMTPAddr     string
-	MailProvider string
-	MailFrom     string
+	ListenAddr    string
+	DatabaseURL   string
+	SMTPAddr      string
+	MailProvider  string
+	MailFrom      string
+	AdminEmail    string
+	AdminPassword string
 }
 
 func Load() (Config, error) {
@@ -32,6 +34,8 @@ func Load() (Config, error) {
 	if cfg.MailFrom == "" {
 		cfg.MailFrom = "no-reply@shop.local" // Default sender address
 	}
+	cfg.AdminEmail = os.Getenv("ADMIN_EMAIL")
+	cfg.AdminPassword = os.Getenv("ADMIN_PASSWORD")
 	cfg.DatabaseURL = os.Getenv("DATABASE_URL")
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL environment variable is not set")

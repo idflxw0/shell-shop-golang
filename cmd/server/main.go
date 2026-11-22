@@ -1,6 +1,13 @@
+// Command server runs the HTTP API, or one of its maintenance subcommands:
+//
+//	server        start the API
+//	server seed   create the administrator account (and, later, demo data)
 package main
 
 import (
+	"context"
+	"database/sql"
+	"flag"
 	"log"
 	"net/http"
 
@@ -12,6 +19,34 @@ import (
 )
 
 func main() {
+	flag.Parse()
+
+	cfg, db := bootstrap()
+	defer db.Close()
+
+	mailer, err := mail.New(cfg.MailProvider, cfg.SMTPAddr, cfg.MailFrom)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	users := repository.NewUserRepo(db)
+	sessions := repository.NewSessionRepo(db)
+	codes := repository.NewVerificationCodeRepo(db)
+	authService := service.NewAuthService(users, sessions, codes, mailer)
+
+	switch flag.Arg(0) {
+	case "":
+		serve(cfg, authService)
+	case "seed":
+		seed(cfg, authService)
+	default:
+		log.Fatalf("unknown command %q (expected: seed)", flag.Arg(0))
+	}
+}
+
+// bootstrap loads the configuration, connects to the database and applies the
+// migrations. The server and the maintenance subcommands all start from here.
+func bootstrap() (config.Config, *sql.DB) {
 	cfg, err := config.Load()
 	if err != nil {
 		log.Fatal(err)
@@ -22,28 +57,31 @@ func main() {
 		log.Fatal(err)
 	}
 
-	defer db.Close()
-
 	n, err := repository.MigrateEmbedded(db)
 	if err != nil {
 		log.Fatal(err)
 	}
-
 	log.Printf("migrations: %d applied", n)
 
-	mailer, err := mail.New(cfg.MailProvider, cfg.SMTPAddr, cfg.MailFrom)
-	if err != nil {
-		log.Fatal(err)
-	}
+	return cfg, db
+}
 
-	users := repository.NewUserRepo(db)
-	sessions := repository.NewSessionRepo(db)
-	codes := repository.NewVerificationCodeRepo(db)
-
-	authService := service.NewAuthService(users, sessions, codes, mailer)
-	authHandler := handler.NewAuthHandler(authService)
-
-	router := handler.NewRouter(authHandler)
+// serve starts the HTTP API and blocks.
+func serve(cfg config.Config, authService *service.AuthService) {
+	router := handler.NewRouter(handler.NewAuthHandler(authService))
 	log.Printf("listening on %s", cfg.ListenAddr)
 	log.Fatal(http.ListenAndServe(cfg.ListenAddr, router))
+}
+
+// seed creates (or refreshes) the administrator from ADMIN_EMAIL and ADMIN_PASSWORD.
+func seed(cfg config.Config, authService *service.AuthService) {
+	if cfg.AdminEmail == "" || cfg.AdminPassword == "" {
+		log.Fatal("seed: ADMIN_EMAIL and ADMIN_PASSWORD must be set")
+	}
+
+	admin, err := authService.EnsureAdmin(context.Background(), cfg.AdminEmail, cfg.AdminPassword)
+	if err != nil {
+		log.Fatalf("seed: %v", err)
+	}
+	log.Printf("seed: administrator %s is ready (id %d)", admin.Email, admin.ID)
 }

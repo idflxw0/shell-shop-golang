@@ -11,7 +11,7 @@ GO_TTY := $(DC) exec go go
 # Optional: restrict `logs` / `restart` to one service, e.g. make logs SERVICE=go
 SERVICE ?=
 
-.PHONY: help up down restart ps logs sh version fmt vet test cover build tidy run-server run-client run-admin db db-reset db-query go
+.PHONY: help up down restart ps logs sh version fmt vet test cover build tidy run-server seed run-client run-admin db db-reset db-query go
 
 # ---------------------------------------------------------------- Compose
 
@@ -65,6 +65,9 @@ tidy: ## Sync go.mod/go.sum with the imports
 
 run-server: ## Run the HTTP API
 	$(GO_TTY) run ./cmd/server
+
+seed: ## Create the administrator from ADMIN_EMAIL / ADMIN_PASSWORD
+	$(GO_TTY) run ./cmd/server seed
 
 run-client: ## Run the client TUI
 	$(GO_TTY) run ./cmd/client

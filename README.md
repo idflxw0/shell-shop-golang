@@ -30,6 +30,7 @@ make help    # list every shortcut
 | `make test` / `make cover` | Run the tests / with coverage |
 | `make build` / `make tidy` | Compile all packages / sync `go.mod` |
 | `make run-server` | Run the HTTP API |
+| `make seed` | Create the administrator from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (safe to re-run) |
 | `make run-client` / `make run-admin` | Run the client / admin TUI |
 | `make db` | Open `psql` on the dev database |
 

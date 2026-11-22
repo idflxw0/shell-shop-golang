@@ -230,3 +230,25 @@ func TestAccountEndpoints(t *testing.T) {
 		})
 	}
 }
+
+func TestAdminRoutesAreGated(t *testing.T) {
+	tests := []struct {
+		name  string
+		fake  *fakeAuth
+		token string
+		want  int
+	}{
+		{"no token", &fakeAuth{}, "", http.StatusUnauthorized},
+		{"unknown token", &fakeAuth{authErr: domain.ErrUnauthorized}, "dead", http.StatusUnauthorized},
+		{"client", &fakeAuth{authUser: domain.User{ID: 1, Role: domain.RoleClient}}, "tok", http.StatusForbidden},
+		{"admin", &fakeAuth{authUser: domain.User{ID: 2, Role: domain.RoleAdmin}}, "tok", http.StatusOK},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := do(t, tc.fake, "GET", "/admin/ping", "", tc.token)
+			if rec.Code != tc.want {
+				t.Errorf("status: got %d, want %d", rec.Code, tc.want)
+			}
+		})
+	}
+}
