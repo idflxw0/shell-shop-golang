@@ -25,3 +25,4 @@ Admin CRUD over users, including confirm.
 - `UserRepo` needs a few new methods (`list`, `update`, `delete`) — extend, don't fork.
 - Changing a user's email must keep the `UNIQUE` constraint honest → surface a `409` on conflict.
 - Orders reference `users(id)` **without** cascade — decide: block deleting a user who has orders, or `ON DELETE SET NULL`/restrict. Simplest: block with `409` if they have orders.
+- A user who has orders cannot be deleted (`orders.user_id` has no cascade, by design). The delete endpoint must return `409` with a clear message instead of a `500`; deleting a user without orders also removes their cart, sessions and codes (those cascade).

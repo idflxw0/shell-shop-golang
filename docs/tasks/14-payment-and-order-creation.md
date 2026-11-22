@@ -30,3 +30,5 @@ Pay the caller's cart: validate card details (format only), snapshot the cart in
 - Do the whole thing in **one DB transaction** (create order + items + history + clear cart + rotate `BSK-` id) so a failure leaves nothing half-done.
 - Snapshot means: if the product price changes tomorrow, this order still shows today's price.
 - After payment the cart keeps its row but gets a **new** `BSK-` id; the old one lives on in `orders.basket_id`.
+- **Use `domain.Transactor` (Task 13)**: `transactor.WithinTx(ctx, func(ctx) error { orders.Create(ctx, …); carts.Clear(ctx, …); carts.RotateBusinessID(ctx, …) })`. Pass the `ctx` that the function receives to every repository call, and the three writes become one transaction.
+- `domain.NewOrder` carries the snapshot (`NewOrderItem`: product id, name, unit HT/TTC, qty), the cart's `BSK-` id as `BasketID`, `Status: StatusPaid` and `ChangedBy: user.ID`.

@@ -1,6 +1,6 @@
 # Task 03 — App bootstrap (config, DB, migrations, health)
 
-**Priority:** 03 · **Owner:** Dev A · **Block:** 0 · **Status:** done (the `seed` stub is deferred to Task 08)
+**Priority:** 03 · **Owner:** Dev A · **Block:** 0 · **Status:** done
 **Blocked by:** [Task 02](02-docker-infrastructure.md)
 
 ## Goal
@@ -16,7 +16,7 @@
 - [x] Embed `internal/repository/migrations/` with `//go:embed all:migrations`; `MigrateEmbedded(db)` wraps `Migrate` using `fs.Sub` ✅ 2026-11-04
 - [x] `internal/handler`: `NewRouter()` returning `*http.ServeMux` with `GET /healthz` → `{"status":"ok"}` ✅ 2026-11-04
 - [x] `cmd/server/main.go`: wire config → store → migrate → `http.ListenAndServe(cfg.ListenAddr, router)` ✅ 2026-11-04
-- [ ] `flag` for an optional `seed` subcommand stub — deferred, filled in [Task 08](08-role-middleware-and-seed.md)
+- [x] `flag` for an optional `seed` subcommand — implemented in [Task 08](08-role-middleware-and-seed.md) (`cmd/server seed`, `make seed`) ✅ 2026-11-22
 
 ## Done when
 - `docker compose exec go go run ./cmd/server` connects, logs "migrations: 0 applied" (no files yet), listens on `:8080`
