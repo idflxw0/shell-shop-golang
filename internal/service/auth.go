@@ -13,25 +13,33 @@ import (
 	"github.com/idflxw0/shell-shop-golang/internal/domain"
 )
 
-// AuthService implements registration, login and logout
+// Mailer sends an email. It is declared here, by the code that uses it, so the
+// service does not depend on the mail package; any mail.Mailer satisfies it.
+type Mailer interface {
+	Send(ctx context.Context, to, subject, body string) error
+}
+
+// AuthService implements registration, login and logout.
 type AuthService struct {
 	users    domain.UserRepository
 	sessions domain.SessionRepository
 	codes    domain.VerificationCodeRepository
+	mailer   Mailer
 }
 
-// NewAuthService builds an AuthService from its repositories
+// NewAuthService builds an AuthService from its repositories and a mailer.
 func NewAuthService(
 	users domain.UserRepository,
 	sessions domain.SessionRepository,
 	codes domain.VerificationCodeRepository,
+	mailer Mailer,
 ) *AuthService {
-	return &AuthService{users: users, sessions: sessions, codes: codes}
+	return &AuthService{users: users, sessions: sessions, codes: codes, mailer: mailer}
 }
 
 const (
 	minPasswordLength   = 8
-	verificationCodeTTL = 24 * time.Hour
+	verificationCodeTTL = 15 * time.Minute
 )
 
 // RegisterInput holds the data needed to register a new client.
@@ -107,8 +115,16 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput) (domain.Us
 		return domain.User{}, err
 	}
 
-	// Until the mailer exists (Task 06), the code is only logged.
+	// The code is always logged too, so a demo never depends on mail delivery.
 	log.Printf("confirmation code for %s: %s", user.Email, code)
+
+	// The account already exists, so a mail failure must not fail the registration:
+	// the user can ask for a new code (Task 07).
+	body := fmt.Sprintf("Welcome to Shell Shop, %s!\n\nYour confirmation code is %s.\nIt is valid for %d minutes.\n",
+		user.FirstName, code, int(verificationCodeTTL.Minutes()))
+	if err := s.mailer.Send(ctx, user.Email, "Your Shell Shop confirmation code", body); err != nil {
+		log.Printf("could not send the confirmation mail to %s: %v", user.Email, err)
+	}
 
 	return user, nil
 }

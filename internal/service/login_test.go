@@ -73,7 +73,7 @@ func newTestService(t *testing.T, confirmed bool) (*AuthService, *fakeSessionSto
 		},
 	}}
 	sessions := &fakeSessionStore{sessions: map[string]domain.Session{}}
-	return NewAuthService(users, sessions, nil), sessions
+	return NewAuthService(users, sessions, nil, nil), sessions
 }
 
 func TestLoginSuccess(t *testing.T) {

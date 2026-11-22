@@ -1,8 +1,10 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"regexp"
 	"testing"
 	"time"
 
@@ -39,6 +41,22 @@ func (f *fakeCodes) Create(ctx context.Context, userID int64, purpose string, co
 	return domain.VerificationCode{ID: 1, UserID: userID, Purpose: purpose}, nil
 }
 
+// sentMail is one message recorded by fakeMailer.
+type sentMail struct {
+	to, subject, body string
+}
+
+// fakeMailer records the messages it is asked to send.
+type fakeMailer struct {
+	sent []sentMail
+	err  error
+}
+
+func (f *fakeMailer) Send(ctx context.Context, to, subject, body string) error {
+	f.sent = append(f.sent, sentMail{to, subject, body})
+	return f.err
+}
+
 var goodInput = RegisterInput{
 	Email: " Alice@Example.com ", Password: "longenough",
 	Username: "alice", FirstName: "Alice", LastName: "Martin",
@@ -47,7 +65,8 @@ var goodInput = RegisterInput{
 func TestRegister(t *testing.T) {
 	users := &fakeUsers{}
 	codes := &fakeCodes{}
-	svc := NewAuthService(users, nil, codes)
+	mailer := &fakeMailer{}
+	svc := NewAuthService(users, nil, codes, mailer)
 
 	user, err := svc.Register(context.Background(), goodInput)
 	if err != nil {
@@ -74,10 +93,38 @@ func TestRegister(t *testing.T) {
 	if len(codes.purposes) != 1 || codes.purposes[0] != domain.PurposeConfirm {
 		t.Errorf("expected one confirm code, got %v", codes.purposes)
 	}
+
+	// The user receives one mail containing the code whose hash was stored.
+	if len(mailer.sent) != 1 {
+		t.Fatalf("expected 1 mail, got %d", len(mailer.sent))
+	}
+	mail := mailer.sent[0]
+	if mail.to != "alice@example.com" {
+		t.Errorf("mail sent to %q", mail.to)
+	}
+	m := regexp.MustCompile(`\b(\d{6})\b`).FindStringSubmatch(mail.body)
+	if m == nil {
+		t.Fatalf("no 6-digit code in the mail body: %q", mail.body)
+	}
+	if !bytes.Equal(auth.HashCode(m[1]), codes.hashes[0]) {
+		t.Error("the code in the mail must match the hash stored in the database")
+	}
+}
+
+func TestRegisterSucceedsWhenTheMailFails(t *testing.T) {
+	users := &fakeUsers{}
+	svc := NewAuthService(users, nil, &fakeCodes{}, &fakeMailer{err: errors.New("smtp down")})
+
+	if _, err := svc.Register(context.Background(), goodInput); err != nil {
+		t.Errorf("a mail failure must not fail the registration, got %v", err)
+	}
+	if len(users.created) != 1 {
+		t.Error("the user must still be created")
+	}
 }
 
 func TestRegisterPropagatesEmailTaken(t *testing.T) {
-	svc := NewAuthService(&fakeUsers{err: domain.ErrEmailTaken}, nil, &fakeCodes{})
+	svc := NewAuthService(&fakeUsers{err: domain.ErrEmailTaken}, nil, &fakeCodes{}, &fakeMailer{})
 
 	_, err := svc.Register(context.Background(), goodInput)
 	if !errors.Is(err, domain.ErrEmailTaken) {
@@ -87,7 +134,7 @@ func TestRegisterPropagatesEmailTaken(t *testing.T) {
 
 func TestRegisterRejectsInvalidInputBeforeTouchingTheStore(t *testing.T) {
 	users := &fakeUsers{}
-	svc := NewAuthService(users, nil, &fakeCodes{})
+	svc := NewAuthService(users, nil, &fakeCodes{}, &fakeMailer{})
 
 	bad := goodInput
 	bad.Password = "short"

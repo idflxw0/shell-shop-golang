@@ -7,9 +7,11 @@ import (
 )
 
 type Config struct {
-	ListenAddr  string
-	DatabaseURL string
-	SMTPAddr    string
+	ListenAddr   string
+	DatabaseURL  string
+	SMTPAddr     string
+	MailProvider string
+	MailFrom     string
 }
 
 func Load() (Config, error) {
@@ -21,6 +23,14 @@ func Load() (Config, error) {
 	cfg.SMTPAddr = os.Getenv("SMTP_ADDR")
 	if cfg.SMTPAddr == "" {
 		cfg.SMTPAddr = "mailpit:1025" // Default SMTP address
+	}
+	cfg.MailProvider = os.Getenv("MAIL_PROVIDER")
+	if cfg.MailProvider == "" {
+		cfg.MailProvider = "smtp" // Default mail provider
+	}
+	cfg.MailFrom = os.Getenv("MAIL_FROM")
+	if cfg.MailFrom == "" {
+		cfg.MailFrom = "no-reply@shop.local" // Default sender address
 	}
 	cfg.DatabaseURL = os.Getenv("DATABASE_URL")
 	if cfg.DatabaseURL == "" {

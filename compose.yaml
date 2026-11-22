@@ -48,8 +48,8 @@ services:
     container_name: shell-shop-mailpit
     restart: unless-stopped
     ports:
-      - "1025:1025" # SMTP port
-      - "8025:8025" # Web UI port
+      - "1026:1025" # SMTP port
+      - "8026:8025" # Web UI port
     networks:
       - shell-shop-network
 
