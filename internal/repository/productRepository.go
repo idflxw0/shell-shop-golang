@@ -43,7 +43,7 @@ func (r *ProductRepo) Create(ctx context.Context, np domain.NewProduct) (domain.
 		VALUES ($1, $2, $3, $4, $5) RETURNING ` + productColumns
 
 	for attempt := 0; attempt < maxIDAttempts; attempt++ {
-		p, err := scanProduct(r.db.QueryRowContext(ctx, query,
+		p, err := scanProduct(conn(ctx, r.db).QueryRowContext(ctx, query,
 			id.NewProduct(), np.Name, np.Description, np.Category, np.PriceHTCents))
 		if isUniqueViolation(err, "products_business_id_key") {
 			continue
@@ -57,7 +57,7 @@ func (r *ProductRepo) Create(ctx context.Context, np domain.NewProduct) (domain.
 }
 
 func (r *ProductRepo) findOne(ctx context.Context, where string, arg any) (domain.Product, error) {
-	p, err := scanProduct(r.db.QueryRowContext(ctx, `SELECT `+productColumns+` FROM products WHERE `+where, arg))
+	p, err := scanProduct(conn(ctx, r.db).QueryRowContext(ctx, `SELECT `+productColumns+` FROM products WHERE `+where, arg))
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Product{}, domain.ErrNotFound
 	}
@@ -145,7 +145,7 @@ func (r *ProductRepo) Search(ctx context.Context, s domain.ProductSearch) ([]dom
 }
 
 func (r *ProductRepo) queryProducts(ctx context.Context, query string, args ...any) ([]domain.Product, error) {
-	rows, err := r.db.QueryContext(ctx, query, args...)
+	rows, err := conn(ctx, r.db).QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -13,7 +13,9 @@ func writeServiceError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, domain.ErrInvalidInput) || errors.Is(err, domain.ErrInvalidCode):
 		writeErr(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, domain.ErrEmailTaken) || errors.Is(err, domain.ErrUsernameTaken):
+	case errors.Is(err, domain.ErrInvalidTransition):
+		writeErr(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, domain.ErrEmailTaken) || errors.Is(err, domain.ErrUsernameTaken) || errors.Is(err, domain.ErrConflict):
 		writeErr(w, http.StatusConflict, err.Error())
 	case errors.Is(err, domain.ErrInvalidCredentials) || errors.Is(err, domain.ErrUnauthorized):
 		writeErr(w, http.StatusUnauthorized, err.Error())

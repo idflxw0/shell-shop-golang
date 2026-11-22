@@ -26,7 +26,7 @@ func (r *CartRepo) GetOrCreate(ctx context.Context, userID int64) (domain.Cart, 
 	// (a different constraint) is retried with a new id.
 	created := false
 	for attempt := 0; attempt < maxIDAttempts && !created; attempt++ {
-		_, err := r.db.ExecContext(ctx,
+		_, err := conn(ctx, r.db).ExecContext(ctx,
 			`INSERT INTO carts (user_id, business_id) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING`,
 			userID, id.NewCart())
 		if isUniqueViolation(err, "carts_business_id_key") {
@@ -42,7 +42,7 @@ func (r *CartRepo) GetOrCreate(ctx context.Context, userID int64) (domain.Cart, 
 	}
 
 	var c domain.Cart
-	err := r.db.QueryRowContext(ctx,
+	err := conn(ctx, r.db).QueryRowContext(ctx,
 		`SELECT id, user_id, business_id, updated_at FROM carts WHERE user_id = $1`, userID,
 	).Scan(&c.ID, &c.UserID, &c.BusinessID, &c.UpdatedAt)
 	if err != nil {
@@ -54,7 +54,7 @@ func (r *CartRepo) GetOrCreate(ctx context.Context, userID int64) (domain.Cart, 
 // WithItems returns a cart with its items, ordered by product name.
 func (r *CartRepo) WithItems(ctx context.Context, cartID int64) (domain.Cart, error) {
 	var c domain.Cart
-	err := r.db.QueryRowContext(ctx,
+	err := conn(ctx, r.db).QueryRowContext(ctx,
 		`SELECT id, user_id, business_id, updated_at FROM carts WHERE id = $1`, cartID,
 	).Scan(&c.ID, &c.UserID, &c.BusinessID, &c.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -64,7 +64,7 @@ func (r *CartRepo) WithItems(ctx context.Context, cartID int64) (domain.Cart, er
 		return domain.Cart{}, err
 	}
 
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := conn(ctx, r.db).QueryContext(ctx, `
 		SELECT p.id, p.business_id, p.name, p.price_ht_cents, p.price_ttc_cents, ci.qty
 		FROM cart_items ci JOIN products p ON p.id = ci.product_id
 		WHERE ci.cart_id = $1
@@ -89,13 +89,13 @@ func (r *CartRepo) WithItems(ctx context.Context, cartID int64) (domain.Cart, er
 
 // touch records that the cart changed.
 func (r *CartRepo) touch(ctx context.Context, cartID int64) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE carts SET updated_at = now() WHERE id = $1`, cartID)
+	_, err := conn(ctx, r.db).ExecContext(ctx, `UPDATE carts SET updated_at = now() WHERE id = $1`, cartID)
 	return err
 }
 
 // AddItem adds qty units of a product, or increases the quantity of an existing line.
 func (r *CartRepo) AddItem(ctx context.Context, cartID, productID int64, qty int) error {
-	_, err := r.db.ExecContext(ctx, `
+	_, err := conn(ctx, r.db).ExecContext(ctx, `
 		INSERT INTO cart_items (cart_id, product_id, qty) VALUES ($1, $2, $3)
 		ON CONFLICT (cart_id, product_id) DO UPDATE SET qty = cart_items.qty + EXCLUDED.qty`,
 		cartID, productID, qty)
@@ -113,7 +113,7 @@ func (r *CartRepo) SetItemQty(ctx context.Context, cartID, productID int64, qty 
 	if qty <= 0 {
 		return r.RemoveItem(ctx, cartID, productID)
 	}
-	res, err := r.db.ExecContext(ctx,
+	res, err := conn(ctx, r.db).ExecContext(ctx,
 		`UPDATE cart_items SET qty = $3 WHERE cart_id = $1 AND product_id = $2`, cartID, productID, qty)
 	if err != nil {
 		return err
@@ -130,7 +130,7 @@ func (r *CartRepo) SetItemQty(ctx context.Context, cartID, productID int64, qty 
 
 // RemoveItem removes a line. Removing a product that is not in the cart is not an error.
 func (r *CartRepo) RemoveItem(ctx context.Context, cartID, productID int64) error {
-	if _, err := r.db.ExecContext(ctx,
+	if _, err := conn(ctx, r.db).ExecContext(ctx,
 		`DELETE FROM cart_items WHERE cart_id = $1 AND product_id = $2`, cartID, productID); err != nil {
 		return err
 	}
@@ -139,7 +139,7 @@ func (r *CartRepo) RemoveItem(ctx context.Context, cartID, productID int64) erro
 
 // Clear removes every line of a cart.
 func (r *CartRepo) Clear(ctx context.Context, cartID int64) error {
-	if _, err := r.db.ExecContext(ctx, `DELETE FROM cart_items WHERE cart_id = $1`, cartID); err != nil {
+	if _, err := conn(ctx, r.db).ExecContext(ctx, `DELETE FROM cart_items WHERE cart_id = $1`, cartID); err != nil {
 		return err
 	}
 	return r.touch(ctx, cartID)
@@ -149,7 +149,7 @@ func (r *CartRepo) Clear(ctx context.Context, cartID int64) error {
 func (r *CartRepo) RotateBusinessID(ctx context.Context, cartID int64) (string, error) {
 	for attempt := 0; attempt < maxIDAttempts; attempt++ {
 		newID := id.NewCart()
-		res, err := r.db.ExecContext(ctx,
+		res, err := conn(ctx, r.db).ExecContext(ctx,
 			`UPDATE carts SET business_id = $2, updated_at = now() WHERE id = $1`, cartID, newID)
 		if isUniqueViolation(err, "carts_business_id_key") {
 			continue
