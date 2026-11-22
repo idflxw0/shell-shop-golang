@@ -15,7 +15,7 @@ func adminPing(w http.ResponseWriter, r *http.Request) {
 }
 
 // NewRouter returns a new HTTP router with all the routes registered.
-func NewRouter(auth *AuthHandler) *http.ServeMux {
+func NewRouter(auth *AuthHandler, catalog *CatalogHandler, cart *CartHandler) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.HandleFunc("POST /auth/register", auth.Register)
@@ -26,7 +26,22 @@ func NewRouter(auth *AuthHandler) *http.ServeMux {
 	mux.HandleFunc("POST /auth/password/reset", auth.ResetPassword)
 	mux.Handle("POST /auth/logout", auth.RequireAuth(http.HandlerFunc(auth.Logout)))
 
-	// Temporary route to check admin gating until the real /admin/... routes exist (Tasks 11, 15, 16).
-	mux.Handle("GET /admin/ping", auth.RequireAuth(RequireAdmin(http.HandlerFunc(adminPing))))
+	// authed wraps a handler so that only logged-in users reach it; admin also requires the admin role.
+	authed := func(h http.HandlerFunc) http.Handler { return auth.RequireAuth(h) }
+	admin := func(h http.HandlerFunc) http.Handler { return auth.RequireAuth(RequireAdmin(h)) }
+
+	// Temporary route to check admin gating (the real /admin/... routes come with Tasks 15 and 16).
+	mux.Handle("GET /admin/ping", admin(adminPing))
+
+	// Catalog. "/products/search" is more specific than "/products/{business_id}", so it wins.
+	mux.Handle("GET /products/search", authed(catalog.SearchProducts))
+	mux.Handle("GET /products/{business_id}", authed(catalog.GetProduct))
+	mux.Handle("POST /admin/products", admin(catalog.CreateProduct))
+
+	// Cart.
+	mux.Handle("GET /cart", authed(cart.Get))
+	mux.Handle("POST /cart/items", authed(cart.AddItem))
+	mux.Handle("PATCH /cart/items/{product_id}", authed(cart.SetItemQty))
+	mux.Handle("DELETE /cart/items/{product_id}", authed(cart.RemoveItem))
 	return mux
 }

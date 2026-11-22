@@ -34,10 +34,11 @@ func main() {
 	codes := repository.NewVerificationCodeRepo(db)
 	authService := service.NewAuthService(users, sessions, codes, mailer)
 	catalogService := service.NewCatalogService(repository.NewProductRepo(db))
+	cartService := service.NewCartService(repository.NewCartRepo(db))
 
 	switch flag.Arg(0) {
 	case "":
-		serve(cfg, authService)
+		serve(cfg, authService, catalogService, cartService)
 	case "seed":
 		seed(cfg, authService, catalogService)
 	default:
@@ -68,8 +69,12 @@ func bootstrap() (config.Config, *sql.DB) {
 }
 
 // serve starts the HTTP API and blocks.
-func serve(cfg config.Config, authService *service.AuthService) {
-	router := handler.NewRouter(handler.NewAuthHandler(authService))
+func serve(cfg config.Config, authService *service.AuthService, catalog *service.CatalogService, cart *service.CartService) {
+	router := handler.NewRouter(
+		handler.NewAuthHandler(authService),
+		handler.NewCatalogHandler(catalog),
+		handler.NewCartHandler(cart),
+	)
 	log.Printf("listening on %s", cfg.ListenAddr)
 	log.Fatal(http.ListenAndServe(cfg.ListenAddr, router))
 }
