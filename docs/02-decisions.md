@@ -49,7 +49,7 @@ B1 and B2 below were open questions; both are now answered. Only B3 remains to c
 - First admin created by a `cmd/server seed` subcommand from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 
 ### Email flows
-- Dev: **Mailpit** via `net/smtp` (`SMTP_ADDR=mailpit:1025`), web UI at `:8025`.
+- Dev: **Mailpit** via `net/smtp` (`SMTP_ADDR=mailpit:1025`), web UI at `:8025` inside the Docker network, published on host port **8026** (host 8025/1025 are often taken by other projects).
 - Prod: **Mailpit too** (B2), same `net/smtp` path; its web UI is exposed on a subdomain behind a reverse proxy. Mailpit catches every email (nothing is delivered to real inboxes), so the UI **must be protected** (Mailpit `MP_UI_AUTH` basic auth) — otherwise anyone could read every confirmation and reset code.
 - Confirmation + reset codes: random **6-digit**, **15-minute** expiry, **single-use**, invalidated on use; resend is throttled. Codes also logged server-side.
 

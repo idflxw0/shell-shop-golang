@@ -21,7 +21,7 @@ A `docker compose` stack that gives Postgres, Mailpit, and a Go dev container, s
 - [x] Model conventions on `pnz/vauban/docker/docker-compose.dev.yml` (already in this account) ✅ 2026-10-05
 
 ## Done when
-- `docker compose up -d` → `db` reports healthy, Mailpit UI reachable at `http://localhost:8025`
+- `docker compose up -d` → `db` reports healthy, Mailpit UI reachable at `http://localhost:8026` (container port 8025)
 - `docker compose exec go sh` opens a shell; `go version` prints 1.27
 - `docker compose port go 8080`, `2222`, `2223` all show published mappings
 - `psql` inside `db` shows both the main and the `_test` database
