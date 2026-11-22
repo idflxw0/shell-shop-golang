@@ -24,6 +24,12 @@ var (
 	// ErrUnauthorized is returned when a request has no valid session.
 	ErrUnauthorized = errors.New("unauthorized")
 
+	// ErrInvalidTransition is returned when an order status change is not allowed.
+	ErrInvalidTransition = errors.New("invalid status transition")
+
+	// ErrConflict is returned when a change cannot be applied because the resource was modified in the meantime.
+	ErrConflict = errors.New("conflict")
+
 	// ErrInvalidCode is returned when a verification code is wrong, expired, already used or missing.
 	// All these cases share one error so a caller cannot tell them apart.
 	ErrInvalidCode = errors.New("invalid or expired code")
