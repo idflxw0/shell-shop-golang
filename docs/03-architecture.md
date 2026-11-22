@@ -80,7 +80,8 @@ Clean-architecture style, adapted to Go. Imports only point inward:
 | Persistence | `internal/repository` | `domain` | `service`, `handler` |
 | Wiring | `cmd/server` | everything | — |
 
-- **Interfaces live in `domain`** (`UserRepository`, `AuthService`, ...). Go interfaces are satisfied implicitly, so `repository` implements them without importing anything extra and the dependency points inward.
+- **Repository interfaces live in `domain`** (`UserRepository`, `SessionRepository`, ...). Go interfaces are satisfied implicitly, so `repository` implements them without importing anything extra and the dependency points inward.
+- **Service interfaces are declared by their consumer.** The small `authService` interface a handler needs lives in `internal/handler`, because its methods use `service` types (`RegisterInput`, `LoginResult`) and `domain` must not import `service`. The real `*service.AuthService` satisfies it, and handler tests pass a fake.
 - **Wiring is manual** in `cmd/server/main.go`: `repository.NewUserRepo(db)` → `service.NewAuthService(repo)` → `handler.NewAuthHandler(svc)`. No DI container.
 - **DTOs** (with `json` tags) live in `internal/handler/dto`; `domain` entities carry no tags. Handlers map dto ⇄ domain.
 - **Errors:** `domain` defines sentinel errors (`ErrNotFound`, `ErrEmailTaken`, ...). `repository` translates SQL errors into them; `handler` translates them into HTTP status codes.
@@ -114,6 +115,6 @@ The API server is the **only** process that touches the database. Both TUIs and 
 | `MAIL_PROVIDER` | `smtp` \| `log` | `smtp` |
 | `SMTP_ADDR` | Mailpit SMTP (dev and prod) | `mailpit:1025` |
 | `MAIL_FROM` | From address | `no-reply@shop.local` |
-| `APP_BASE_URL` | for links in emails | `http://localhost:8080` |
+| `APP_BASE_URL` | for links in emails | `http://localhost:8081` |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | seed admin | set in `.env` |
 | `SSH_CLIENT_ADDR` / `SSH_ADMIN_ADDR` | wish listen addrs | `:2222` / `:2223` |

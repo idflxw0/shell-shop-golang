@@ -83,5 +83,5 @@ db: ## Open psql on the dev database
 db-reset: ## Wipe the dev database (drops every table, dev only)
 	$(DC) exec -T database sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"'
 
-db-query: ## Run one SQL query: make db-query SQL="SELECT * FROM users"
-	$(DC) exec -T database sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "$(SQL)"'
+db-query: ## Run one SQL query: make db-query SQL="SELECT * FROM users WHERE role = 'admin'"
+	@printf '%s\n' "$$SQL" | $(DC) exec -T database sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'

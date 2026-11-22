@@ -1,6 +1,6 @@
 # 05 — API contract
 
-Base URL: `http://localhost:8080`. All bodies JSON. Auth via `Authorization: Bearer <token>`.
+Base URL: `http://localhost:8081` from the host (the container itself listens on `:8080`, so the TUIs started inside the `go` container use `http://localhost:8080`). All bodies JSON. Auth via `Authorization: Bearer <token>`.
 Money fields are integer **cents**. Errors: `{ "error": "message" }` with an appropriate 4xx/5xx status.
 
 Write this file's endpoints down before coding handlers — it is the parallelization boundary between Dev A (server) and the `apiclient` / TUI work.

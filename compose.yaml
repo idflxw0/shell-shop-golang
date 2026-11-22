@@ -11,7 +11,7 @@ services:
       - path: .env
         required: false
     ports:
-      - "8080:8080" # API
+      - "8081:8080" # API (host 8081 -> container 8080; host 8080 is often taken by other projects)
       - "2222:2222" # SSH client TUI
       - "2223:2223" # SSH admin TUI
     depends_on:

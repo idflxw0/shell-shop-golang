@@ -20,7 +20,7 @@
 
 ## Done when
 - `docker compose exec go go run ./cmd/server` connects, logs "migrations: 0 applied" (no files yet), listens on `:8080`
-- `curl localhost:8080/healthz` → `200 {"status":"ok"}`
+- `curl localhost:8081/healthz` (host port 8081 maps to the container's `:8080`) → `200 {"status":"ok"}`
 - Re-running applies nothing new
 
 ## Notes / gotchas

@@ -1,0 +1,172 @@
+package handler
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/idflxw0/shell-shop-golang/internal/domain"
+	"github.com/idflxw0/shell-shop-golang/internal/service"
+)
+
+// fakeAuth is a scripted stand-in for the auth service.
+type fakeAuth struct {
+	registerErr error
+	loginRes    service.LoginResult
+	loginErr    error
+	authUser    domain.User
+	authErr     error
+	loggedOut   []string
+}
+
+func (f *fakeAuth) Register(ctx context.Context, in service.RegisterInput) (domain.User, error) {
+	if f.registerErr != nil {
+		return domain.User{}, f.registerErr
+	}
+	return domain.User{ID: 7, Email: in.Email}, nil
+}
+
+func (f *fakeAuth) Login(ctx context.Context, email, password string) (service.LoginResult, error) {
+	return f.loginRes, f.loginErr
+}
+
+func (f *fakeAuth) Logout(ctx context.Context, token string) error {
+	f.loggedOut = append(f.loggedOut, token)
+	return nil
+}
+
+func (f *fakeAuth) Authenticate(ctx context.Context, token string) (domain.User, error) {
+	return f.authUser, f.authErr
+}
+
+// do sends a request through the real router and returns the recorded response.
+func do(t *testing.T, fake *fakeAuth, method, path, body, token string) *httptest.ResponseRecorder {
+	t.Helper()
+	router := NewRouter(NewAuthHandler(fake))
+
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	return rec
+}
+
+const registerBody = `{"email":"a@b.co","password":"longenough","username":"al","first_name":"Al","last_name":"Ma"}`
+
+func TestRegisterSuccess(t *testing.T) {
+	rec := do(t, &fakeAuth{}, "POST", "/auth/register", registerBody, "")
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status: got %d, want 201", rec.Code)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["user_id"] != float64(7) {
+		t.Errorf("body: got %v", got)
+	}
+}
+
+func TestRegisterErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		fake *fakeAuth
+		body string
+		want int
+	}{
+		{"email taken", &fakeAuth{registerErr: domain.ErrEmailTaken}, registerBody, http.StatusConflict},
+		{"invalid input", &fakeAuth{registerErr: domain.ErrInvalidInput}, registerBody, http.StatusBadRequest},
+		{"malformed json", &fakeAuth{}, `{not json`, http.StatusBadRequest},
+		{"unknown field", &fakeAuth{}, `{"email":"a@b.co","hacker":true}`, http.StatusBadRequest},
+		{"unexpected error", &fakeAuth{registerErr: errors.New("boom: table users is locked")}, registerBody, http.StatusInternalServerError},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := do(t, tc.fake, "POST", "/auth/register", tc.body, "")
+			if rec.Code != tc.want {
+				t.Errorf("status: got %d, want %d", rec.Code, tc.want)
+			}
+			if strings.Contains(rec.Body.String(), "boom") {
+				t.Error("internal error details must not reach the client")
+			}
+		})
+	}
+}
+
+func TestLogin(t *testing.T) {
+	body := `{"email":"a@b.co","password":"longenough"}`
+
+	t.Run("success", func(t *testing.T) {
+		fake := &fakeAuth{loginRes: service.LoginResult{Token: "tok123", User: domain.User{Role: domain.RoleClient}}}
+		rec := do(t, fake, "POST", "/auth/login", body, "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status: got %d, want 200", rec.Code)
+		}
+		var got map[string]string
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if got["token"] != "tok123" || got["role"] != "client" {
+			t.Errorf("body: got %v", got)
+		}
+	})
+	t.Run("bad credentials", func(t *testing.T) {
+		rec := do(t, &fakeAuth{loginErr: domain.ErrInvalidCredentials}, "POST", "/auth/login", body, "")
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("status: got %d, want 401", rec.Code)
+		}
+	})
+	t.Run("not confirmed", func(t *testing.T) {
+		rec := do(t, &fakeAuth{loginErr: domain.ErrNotConfirmed}, "POST", "/auth/login", body, "")
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("status: got %d, want 403", rec.Code)
+		}
+	})
+}
+
+func TestLogout(t *testing.T) {
+	t.Run("without a token", func(t *testing.T) {
+		fake := &fakeAuth{}
+		rec := do(t, fake, "POST", "/auth/logout", "", "")
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("status: got %d, want 401", rec.Code)
+		}
+		if len(fake.loggedOut) != 0 {
+			t.Error("Logout must not run without authentication")
+		}
+	})
+	t.Run("with an unknown token", func(t *testing.T) {
+		fake := &fakeAuth{authErr: domain.ErrUnauthorized}
+		rec := do(t, fake, "POST", "/auth/logout", "", "dead-token")
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("status: got %d, want 401", rec.Code)
+		}
+		if len(fake.loggedOut) != 0 {
+			t.Error("Logout must not run for an invalid token")
+		}
+	})
+	t.Run("with a valid token", func(t *testing.T) {
+		fake := &fakeAuth{authUser: domain.User{ID: 1}}
+		rec := do(t, fake, "POST", "/auth/logout", "", "good-token")
+		if rec.Code != http.StatusNoContent {
+			t.Errorf("status: got %d, want 204", rec.Code)
+		}
+		if len(fake.loggedOut) != 1 || fake.loggedOut[0] != "good-token" {
+			t.Errorf("loggedOut: got %v", fake.loggedOut)
+		}
+	})
+}
+
+func TestWrongMethod(t *testing.T) {
+	rec := do(t, &fakeAuth{}, "GET", "/auth/login", "", "")
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("status: got %d, want 405", rec.Code)
+	}
+}

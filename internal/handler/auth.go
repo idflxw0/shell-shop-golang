@@ -66,3 +66,14 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, loginResponse{Token: res.Token, Role: res.User.Role})
 }
+
+// Logout handles POST /auth/logout. It must be wrapped in RequireAuth.
+func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	token, _ := bearerToken(r)
+
+	if err := h.auth.Logout(r.Context(), token); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -8,6 +8,7 @@ import (
 	"github.com/idflxw0/shell-shop-golang/internal/config"
 	"github.com/idflxw0/shell-shop-golang/internal/handler"
 	"github.com/idflxw0/shell-shop-golang/internal/repository"
+	"github.com/idflxw0/shell-shop-golang/internal/service"
 )
 
 func main() {
@@ -30,7 +31,14 @@ func main() {
 
 	fmt.Println("migrations applied: ", n)
 
-	router := handler.NewRouter()
+	users := repository.NewUserRepo(db)
+	sessions := repository.NewSessionRepo(db)
+	codes := repository.NewVerificationCodeRepo(db)
+
+	authService := service.NewAuthService(users, sessions, codes)
+	authHandler := handler.NewAuthHandler(authService)
+
+	router := handler.NewRouter(authHandler)
 	log.Printf("listening on %s", cfg.ListenAddr)
 	log.Fatal(http.ListenAndServe(cfg.ListenAddr, router))
 }

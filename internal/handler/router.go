@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	
 )
 
 func healthz(w http.ResponseWriter, r *http.Request) {
@@ -11,8 +12,11 @@ func healthz(w http.ResponseWriter, r *http.Request) {
 }
 
 // NewRouter returns a new HTTP router with all the routes registered.
-func NewRouter() *http.ServeMux {
+func NewRouter(auth *AuthHandler) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
+	mux.HandleFunc("POST /auth/register", auth.Register)
+	mux.HandleFunc("POST /auth/login", auth.Login)
+	mux.Handle("POST /auth/logout", auth.RequireAuth(http.HandlerFunc(auth.Logout)))
 	return mux
 }
