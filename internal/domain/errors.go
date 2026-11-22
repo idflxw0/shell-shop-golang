@@ -18,5 +18,9 @@ var (
 	// ErrInvalidInput is returned when a request contains data that is not acceptable.
 	ErrInvalidInput = errors.New("invalid input")
 
-	
+	// ErrNotConfirmed is returned when a user tries to log in before confirming their email address.
+	ErrNotConfirmed = errors.New("account not confirmed")
+
+	// ErrUnauthorized is returned when a request has no valid session.
+	ErrUnauthorized = errors.New("unauthorized")
 )
