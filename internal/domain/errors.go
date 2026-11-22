@@ -14,4 +14,9 @@ var (
 
 	// ErrUsernameTaken is returned when a user tries to register with a username that is already in use.
 	ErrUsernameTaken = errors.New("username already taken")
+
+	// ErrInvalidInput is returned when a request contains data that is not acceptable.
+	ErrInvalidInput = errors.New("invalid input")
+
+	
 )

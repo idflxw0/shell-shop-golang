@@ -4,6 +4,12 @@ import (
 	"time"
 )
 
+// Roles of a user.
+const (
+	RoleClient = "client"
+	RoleAdmin  = "admin"
+)
+
 // User represents a user of the shop. It never carries the password hash or salt.
 type User struct {
 	ID        int64
