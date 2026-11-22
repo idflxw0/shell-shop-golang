@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"strings"
 
 	"github.com/idflxw0/shell-shop-golang/internal/domain"
 )
@@ -17,15 +16,13 @@ func NewUserRepo(db *sql.DB) *UserRepo {
 	return &UserRepo{db: db}
 }
 
+// translateCreateError turns a unique-constraint violation into a domain error.
 func translateCreateError(err error) error {
-	var se interface{ SQLState() string }
-	if errors.As(err, &se) && se.SQLState() == "23505" {
-		switch {
-		case strings.Contains(err.Error(), "users_email_key"):
-			return domain.ErrEmailTaken
-		case strings.Contains(err.Error(), "users_username_key"):
-			return domain.ErrUsernameTaken
-		}
+	switch {
+	case isUniqueViolation(err, "users_email_key"):
+		return domain.ErrEmailTaken
+	case isUniqueViolation(err, "users_username_key"):
+		return domain.ErrUsernameTaken
 	}
 	return err
 }

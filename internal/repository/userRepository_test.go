@@ -33,7 +33,7 @@ func newTestDB(t *testing.T) *sql.DB {
 		t.Fatal(err)
 	}
 
-	if _, err := db.Exec(`TRUNCATE users RESTART IDENTITY CASCADE`); err != nil {
+	if _, err := db.Exec(`TRUNCATE users, products RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatal(err)
 	}
 
