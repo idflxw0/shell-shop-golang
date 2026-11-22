@@ -18,3 +18,19 @@ func TestNewVerificationCode(t *testing.T) {
 		t.Error("the returned hash must equal HashCode(code)")
 	}
 }
+
+func TestCodeMatches(t *testing.T) {
+	code, hash, err := NewVerificationCode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !CodeMatches(code, hash) {
+		t.Error("the right code must match its hash")
+	}
+	if CodeMatches("000000x", hash) || CodeMatches("", hash) {
+		t.Error("a wrong code must not match")
+	}
+	if CodeMatches(code, nil) {
+		t.Error("an empty hash must not match")
+	}
+}

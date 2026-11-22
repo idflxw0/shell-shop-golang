@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/mail"
 	"strings"
 	"time"
@@ -40,7 +39,13 @@ func NewAuthService(
 const (
 	minPasswordLength   = 8
 	verificationCodeTTL = 15 * time.Minute
+	resendCooldown      = 60 * time.Second
 )
+
+// normalizeEmail trims spaces and lower-cases an email address.
+func normalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
 
 // RegisterInput holds the data needed to register a new client.
 type RegisterInput struct {
@@ -60,7 +65,7 @@ type LoginResult struct {
 // validate cleans the input (trims spaces, lower-cases the email) and returns
 // an error wrapping ErrInvalidatedInput if somehting is not accepatable.
 func (in RegisterInput) validate() (RegisterInput, error) {
-	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
+	in.Email = normalizeEmail(in.Email)
 	in.Username = strings.TrimSpace(in.Username)
 	in.FirstName = strings.TrimSpace(in.FirstName)
 	in.LastName = strings.TrimSpace(in.LastName)
@@ -105,25 +110,9 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput) (domain.Us
 		return domain.User{}, err
 	}
 
-	code, codeHash, err := auth.NewVerificationCode()
-	if err != nil {
+	intro := fmt.Sprintf("Welcome to Shell Shop, %s!", user.FirstName)
+	if err := s.issueCode(ctx, user, domain.PurposeConfirm, "Your Shell Shop confirmation code", intro); err != nil {
 		return domain.User{}, err
-	}
-
-	expires := time.Now().Add(verificationCodeTTL)
-	if _, err := s.codes.Create(ctx, user.ID, domain.PurposeConfirm, codeHash, expires); err != nil {
-		return domain.User{}, err
-	}
-
-	// The code is always logged too, so a demo never depends on mail delivery.
-	log.Printf("confirmation code for %s: %s", user.Email, code)
-
-	// The account already exists, so a mail failure must not fail the registration:
-	// the user can ask for a new code (Task 07).
-	body := fmt.Sprintf("Welcome to Shell Shop, %s!\n\nYour confirmation code is %s.\nIt is valid for %d minutes.\n",
-		user.FirstName, code, int(verificationCodeTTL.Minutes()))
-	if err := s.mailer.Send(ctx, user.Email, "Your Shell Shop confirmation code", body); err != nil {
-		log.Printf("could not send the confirmation mail to %s: %v", user.Email, err)
 	}
 
 	return user, nil
@@ -132,7 +121,7 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput) (domain.Us
 // Login checks the credentials and opens a session. The returned token is the
 // only copy; only its hash is stored.
 func (s *AuthService) Login(ctx context.Context, email, password string) (LoginResult, error) {
-	email = strings.ToLower(strings.TrimSpace(email))
+	email = normalizeEmail(email)
 
 	creds, err := s.users.FindCredentialsByEmail(ctx, email)
 	if errors.Is(err, domain.ErrNotFound) {

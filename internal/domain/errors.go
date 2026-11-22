@@ -23,4 +23,8 @@ var (
 
 	// ErrUnauthorized is returned when a request has no valid session.
 	ErrUnauthorized = errors.New("unauthorized")
+
+	// ErrInvalidCode is returned when a verification code is wrong, expired, already used or missing.
+	// All these cases share one error so a caller cannot tell them apart.
+	ErrInvalidCode = errors.New("invalid or expired code")
 )

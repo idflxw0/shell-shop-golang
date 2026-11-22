@@ -16,6 +16,10 @@ func NewRouter(auth *AuthHandler) *http.ServeMux {
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.HandleFunc("POST /auth/register", auth.Register)
 	mux.HandleFunc("POST /auth/login", auth.Login)
+	mux.HandleFunc("POST /auth/confirm", auth.Confirm)
+	mux.HandleFunc("POST /auth/confirm/resend", auth.ResendConfirmation)
+	mux.HandleFunc("POST /auth/password/forgot", auth.ForgotPassword)
+	mux.HandleFunc("POST /auth/password/reset", auth.ResetPassword)
 	mux.Handle("POST /auth/logout", auth.RequireAuth(http.HandlerFunc(auth.Logout)))
 	return mux
 }

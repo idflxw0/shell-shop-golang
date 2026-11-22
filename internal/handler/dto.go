@@ -25,3 +25,26 @@ type loginResponse struct {
 	Token string `json:"token"`
 	Role  string `json:"role"`
 }
+
+// confirmRequest is the body of POST /auth/confirm.
+type confirmRequest struct {
+	Email string `json:"email"`
+	Code  string `json:"code"`
+}
+
+// emailRequest is the body of POST /auth/confirm/resend and POST /auth/password/forgot.
+type emailRequest struct {
+	Email string `json:"email"`
+}
+
+// resetRequest is the body of POST /auth/password/reset.
+type resetRequest struct {
+	Email       string `json:"email"`
+	Code        string `json:"code"`
+	NewPassword string `json:"new_password"`
+}
+
+// messageResponse is a small acknowledgement returned by the account endpoints.
+type messageResponse struct {
+	Message string `json:"message"`
+}

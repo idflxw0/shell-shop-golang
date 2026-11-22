@@ -11,7 +11,7 @@ import (
 // writeServiceError turns an error from the service layer into an HTTP response.
 func writeServiceError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, domain.ErrInvalidInput):
+	case errors.Is(err, domain.ErrInvalidInput) || errors.Is(err, domain.ErrInvalidCode):
 		writeErr(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, domain.ErrEmailTaken) || errors.Is(err, domain.ErrUsernameTaken):
 		writeErr(w, http.StatusConflict, err.Error())

@@ -21,6 +21,8 @@ type fakeAuth struct {
 	authUser    domain.User
 	authErr     error
 	loggedOut   []string
+	accountErr  error
+	calls       []string
 }
 
 func (f *fakeAuth) Register(ctx context.Context, in service.RegisterInput) (domain.User, error) {
@@ -37,6 +39,26 @@ func (f *fakeAuth) Login(ctx context.Context, email, password string) (service.L
 func (f *fakeAuth) Logout(ctx context.Context, token string) error {
 	f.loggedOut = append(f.loggedOut, token)
 	return nil
+}
+
+func (f *fakeAuth) ConfirmEmail(ctx context.Context, email, code string) error {
+	f.calls = append(f.calls, "confirm:"+email+":"+code)
+	return f.accountErr
+}
+
+func (f *fakeAuth) ResendConfirmation(ctx context.Context, email string) error {
+	f.calls = append(f.calls, "resend:"+email)
+	return f.accountErr
+}
+
+func (f *fakeAuth) ForgotPassword(ctx context.Context, email string) error {
+	f.calls = append(f.calls, "forgot:"+email)
+	return f.accountErr
+}
+
+func (f *fakeAuth) ResetPassword(ctx context.Context, email, code, newPassword string) error {
+	f.calls = append(f.calls, "reset:"+email+":"+code+":"+newPassword)
+	return f.accountErr
 }
 
 func (f *fakeAuth) Authenticate(ctx context.Context, token string) (domain.User, error) {
@@ -168,5 +190,43 @@ func TestWrongMethod(t *testing.T) {
 	rec := do(t, &fakeAuth{}, "GET", "/auth/login", "", "")
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("status: got %d, want 405", rec.Code)
+	}
+}
+
+func TestAccountEndpoints(t *testing.T) {
+	tests := []struct {
+		name     string
+		path     string
+		body     string
+		err      error
+		wantCode int
+		wantCall string
+	}{
+		{"confirm ok", "/auth/confirm", `{"email":"a@b.co","code":"123456"}`, nil, http.StatusOK, "confirm:a@b.co:123456"},
+		{"confirm wrong code", "/auth/confirm", `{"email":"a@b.co","code":"000000"}`, domain.ErrInvalidCode, http.StatusBadRequest, "confirm:a@b.co:000000"},
+		{"confirm bad json", "/auth/confirm", `{nope`, nil, http.StatusBadRequest, ""},
+		{"resend is always accepted", "/auth/confirm/resend", `{"email":"a@b.co"}`, nil, http.StatusAccepted, "resend:a@b.co"},
+		{"resend bad json", "/auth/confirm/resend", `{"email":`, nil, http.StatusBadRequest, ""},
+		{"forgot is always ok", "/auth/password/forgot", `{"email":"ghost@b.co"}`, nil, http.StatusOK, "forgot:ghost@b.co"},
+		{"reset ok", "/auth/password/reset", `{"email":"a@b.co","code":"123456","new_password":"new-password"}`, nil, http.StatusOK, "reset:a@b.co:123456:new-password"},
+		{"reset bad code", "/auth/password/reset", `{"email":"a@b.co","code":"1","new_password":"new-password"}`, domain.ErrInvalidCode, http.StatusBadRequest, "reset:a@b.co:1:new-password"},
+		{"reset weak password", "/auth/password/reset", `{"email":"a@b.co","code":"123456","new_password":"x"}`, domain.ErrInvalidInput, http.StatusBadRequest, "reset:a@b.co:123456:x"},
+		{"reset unknown field", "/auth/password/reset", `{"email":"a@b.co","password":"x"}`, nil, http.StatusBadRequest, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &fakeAuth{accountErr: tc.err}
+			rec := do(t, fake, "POST", tc.path, tc.body, "")
+			if rec.Code != tc.wantCode {
+				t.Errorf("status: got %d, want %d (body %s)", rec.Code, tc.wantCode, rec.Body.String())
+			}
+			got := ""
+			if len(fake.calls) > 0 {
+				got = fake.calls[0]
+			}
+			if got != tc.wantCall {
+				t.Errorf("service call: got %q, want %q", got, tc.wantCall)
+			}
+		})
 	}
 }

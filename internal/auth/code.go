@@ -3,6 +3,7 @@ package auth
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"fmt"
 	"math/big"
 )
@@ -21,4 +22,10 @@ func NewVerificationCode() (code string, hash []byte, err error) {
 func HashCode(code string) []byte {
 	sum := sha256.Sum256([]byte(code))
 	return sum[:]
+}
+
+// CodeMatches reports whether code hashes to the stored hash. The comparison
+// takes the same time whatever the input, so it cannot leak how many bytes matched.
+func CodeMatches(code string, hash []byte) bool {
+	return subtle.ConstantTimeCompare(HashCode(code), hash) == 1
 }

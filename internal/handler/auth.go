@@ -14,6 +14,10 @@ type authService interface {
 	Login(ctx context.Context, email, password string) (service.LoginResult, error)
 	Logout(ctx context.Context, token string) error
 	Authenticate(ctx context.Context, token string) (domain.User, error)
+	ConfirmEmail(ctx context.Context, email, code string) error
+	ResendConfirmation(ctx context.Context, email string) error
+	ForgotPassword(ctx context.Context, email string) error
+	ResetPassword(ctx context.Context, email, code, newPassword string) error
 }
 
 // AuthHandler serves the /auth endpoints.
@@ -76,4 +80,66 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// Confirm handles POST /auth/confirm.
+func (h *AuthHandler) Confirm(w http.ResponseWriter, r *http.Request) {
+	var req confirmRequest
+	if err := readJSON(r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	if err := h.auth.ConfirmEmail(r.Context(), req.Email, req.Code); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, messageResponse{Message: "account confirmed"})
+}
+
+// ResendConfirmation handles POST /auth/confirm/resend. It always answers 202,
+// whether or not the account exists or the request was throttled.
+func (h *AuthHandler) ResendConfirmation(w http.ResponseWriter, r *http.Request) {
+	var req emailRequest
+	if err := readJSON(r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	if err := h.auth.ResendConfirmation(r.Context(), req.Email); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, messageResponse{Message: "if the account exists and is not confirmed, a new code was sent"})
+}
+
+// ForgotPassword handles POST /auth/password/forgot. It always answers 200, so it
+// cannot be used to find out which emails are registered.
+func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	var req emailRequest
+	if err := readJSON(r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	if err := h.auth.ForgotPassword(r.Context(), req.Email); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, messageResponse{Message: "if the account exists, a reset code was sent"})
+}
+
+// ResetPassword handles POST /auth/password/reset.
+func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	var req resetRequest
+	if err := readJSON(r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	if err := h.auth.ResetPassword(r.Context(), req.Email, req.Code, req.NewPassword); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, messageResponse{Message: "password updated"})
 }
