@@ -3,6 +3,9 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/idflxw0/shell-shop-golang/internal/domain"
 )
@@ -15,6 +18,61 @@ type CatalogService struct {
 // NewCatalogService builds a CatalogService from its repository.
 func NewCatalogService(products domain.ProductRepository) *CatalogService {
 	return &CatalogService{products: products}
+}
+
+// Limits applied to a new product.
+const (
+	maxProductNameLength        = 200
+	maxProductCategoryLength    = 100
+	maxProductDescriptionLength = 2000
+	// maxPriceHTCents (10 million euros) keeps the TTC computation far from overflowing.
+	maxPriceHTCents = 1_000_000_000
+)
+
+func invalidInput(format string, args ...any) error {
+	return fmt.Errorf("%w: %s", domain.ErrInvalidInput, fmt.Sprintf(format, args...))
+}
+
+// Create validates and stores a new product (the repository generates its PDT- id).
+func (s *CatalogService) Create(ctx context.Context, in domain.NewProduct) (domain.Product, error) {
+	in.Name = strings.TrimSpace(in.Name)
+	in.Description = strings.TrimSpace(in.Description)
+	in.Category = strings.TrimSpace(in.Category)
+
+	switch {
+	case in.Name == "":
+		return domain.Product{}, invalidInput("name is required")
+	case utf8.RuneCountInString(in.Name) > maxProductNameLength:
+		return domain.Product{}, invalidInput("name must have at most %d characters", maxProductNameLength)
+	case utf8.RuneCountInString(in.Category) > maxProductCategoryLength:
+		return domain.Product{}, invalidInput("category must have at most %d characters", maxProductCategoryLength)
+	case utf8.RuneCountInString(in.Description) > maxProductDescriptionLength:
+		return domain.Product{}, invalidInput("description must have at most %d characters", maxProductDescriptionLength)
+	case in.PriceHTCents < 0:
+		return domain.Product{}, invalidInput("price_ht_cents must not be negative")
+	case in.PriceHTCents > maxPriceHTCents:
+		return domain.Product{}, invalidInput("price_ht_cents must be at most %d", maxPriceHTCents)
+	}
+	return s.products.Create(ctx, in)
+}
+
+// GetByBusinessID returns a product by its PDT- id (case-insensitive). It returns ErrNotFound if there is none.
+func (s *CatalogService) GetByBusinessID(ctx context.Context, businessID string) (domain.Product, error) {
+	return s.products.FindByBusinessID(ctx, strings.ToUpper(strings.TrimSpace(businessID)))
+}
+
+// Search returns the products matching the criteria, ordered by name.
+func (s *CatalogService) Search(ctx context.Context, q domain.ProductSearch) ([]domain.Product, error) {
+	if q.MinPriceTTC != nil && *q.MinPriceTTC < 0 {
+		return nil, invalidInput("min_price must not be negative")
+	}
+	if q.MaxPriceTTC != nil && *q.MaxPriceTTC < 0 {
+		return nil, invalidInput("max_price must not be negative")
+	}
+	if q.MinPriceTTC != nil && q.MaxPriceTTC != nil && *q.MinPriceTTC > *q.MaxPriceTTC {
+		return nil, invalidInput("min_price must not be greater than max_price")
+	}
+	return s.products.Search(ctx, q)
 }
 
 // sampleProducts is the demo catalog created by SeedSamples: a few categories,
