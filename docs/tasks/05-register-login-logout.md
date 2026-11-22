@@ -10,7 +10,9 @@ The core auth HTTP endpoints and the Bearer-auth middleware.
 - [Task 04](04-auth-schema-hashing-sessions.md)
 
 ## Scope
-- [ ] `POST /auth/register` `{email, password}` → validate email format + password length; create user `role=client`, `confirmed=false`; create a `confirm` verification code; hand it to the mailer ([Task 07](07-confirmation-and-reset-flows.md)) — until then, `log.Printf` it; `201 {user_id}`
+- [ ] `internal/service`: `AuthService` (depends on `domain.UserRepository`, `SessionRepository`, `VerificationCodeRepository` — never on `internal/repository`) with `Register`, `Login`, `Logout`; lower-cases the email, validates, hashes with `auth.HashPassword`, maps repository errors (`ErrEmailTaken`, `ErrUsernameTaken`, `ErrNotFound`, `ErrInvalidCredentials`)
+- [ ] `internal/auth`: a 6-digit random code generator returning `(code string, hash []byte)` for the `confirm`/`reset` codes
+- [ ] `POST /auth/register` `{email, password, username, first_name, last_name}` → validate email format, password length and non-empty names; create user `role=client`, `confirmed=false`; create a `confirm` verification code; hand it to the mailer ([Task 07](07-confirmation-and-reset-flows.md)) — until then, `log.Printf` it; `201 {user_id}`; `409` for a taken email or username
 - [ ] `POST /auth/login` `{email, password}` → verify; `403` if `!confirmed`; create session; `200 {token, role}`
 - [ ] `POST /auth/logout` (Bearer) → delete session; `204`
 - [ ] `internal/handler`: `authMiddleware` — reads `Authorization: Bearer`, hashes, loads session (reject expired), loads user, puts user in `r.Context()`
