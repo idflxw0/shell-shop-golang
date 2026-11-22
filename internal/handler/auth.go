@@ -1,0 +1,68 @@
+package handler
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/idflxw0/shell-shop-golang/internal/domain"
+	"github.com/idflxw0/shell-shop-golang/internal/service"
+)
+
+// authService is what the handlers need from the auth use cases.
+type authService interface {
+	Register(ctx context.Context, in service.RegisterInput) (domain.User, error)
+	Login(ctx context.Context, email, password string) (service.LoginResult, error)
+	Logout(ctx context.Context, token string) error
+	Authenticate(ctx context.Context, token string) (domain.User, error)
+}
+
+// AuthHandler serves the /auth endpoints.
+type AuthHandler struct {
+	auth authService
+}
+
+// NewAuthHandler builds an AuthHandler around an auth service.
+func NewAuthHandler(auth authService) *AuthHandler {
+	return &AuthHandler{auth: auth}
+}
+
+// Register handles POST /auth/register.
+func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
+	var req registerRequest
+	if err := readJSON(r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON Body")
+		return
+	}
+
+	user, err := h.auth.Register(r.Context(), service.RegisterInput{
+		Email:     req.Email,
+		Password:  req.Password,
+		Username:  req.Username,
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
+	})
+
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, registerResponse{UserID: user.ID})
+}
+
+// Login handles POST /auth/login.
+func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
+	var req loginRequest
+	if err := readJSON(r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	res, err := h.auth.Login(r.Context(), req.Email, req.Password)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, loginResponse{Token: res.Token, Role: res.User.Role})
+}
