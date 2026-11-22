@@ -54,7 +54,7 @@ func TestCartRoutesRequireAuthentication(t *testing.T) {
 	}
 	for _, rt := range routes {
 		cart := &fakeCart{}
-		rec := doWith(t, &fakeAuth{}, &fakeCatalog{}, cart, rt.method, rt.path, rt.body, "")
+		rec := newApp(&fakeAuth{}, &fakeCatalog{}, cart).do(t, rt.method, rt.path, rt.body, "")
 		if rec.Code != http.StatusUnauthorized || len(cart.calls) != 0 {
 			t.Errorf("%s %s: got %d, %d service calls", rt.method, rt.path, rec.Code, len(cart.calls))
 		}
@@ -62,7 +62,7 @@ func TestCartRoutesRequireAuthentication(t *testing.T) {
 }
 
 func TestGetCartShape(t *testing.T) {
-	rec := doWith(t, asClient, &fakeCatalog{}, &fakeCart{cart: filledCart}, "GET", "/cart", "", "tok")
+	rec := newApp(asClient, &fakeCatalog{}, &fakeCart{cart: filledCart}).do(t, "GET", "/cart", "", "tok")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status: got %d", rec.Code)
 	}
@@ -93,7 +93,7 @@ func TestGetCartShape(t *testing.T) {
 }
 
 func TestAnEmptyCartHasAnEmptyItemsList(t *testing.T) {
-	rec := doWith(t, asClient, &fakeCatalog{}, &fakeCart{cart: domain.Cart{BusinessID: "BSK-EMPTY0"}}, "GET", "/cart", "", "tok")
+	rec := newApp(asClient, &fakeCatalog{}, &fakeCart{cart: domain.Cart{BusinessID: "BSK-EMPTY0"}}).do(t, "GET", "/cart", "", "tok")
 	var got map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
@@ -116,7 +116,7 @@ func TestCartMutationsCallTheServiceForTheCurrentUser(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			cart := &fakeCart{cart: filledCart}
-			rec := doWith(t, asClient, &fakeCatalog{}, cart, tc.method, tc.path, tc.body, "tok")
+			rec := newApp(asClient, &fakeCatalog{}, cart).do(t, tc.method, tc.path, tc.body, "tok")
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status: got %d (%s)", rec.Code, rec.Body.String())
 			}
@@ -145,7 +145,7 @@ func TestCartErrors(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := doWith(t, asClient, &fakeCatalog{}, &fakeCart{err: tc.err}, tc.method, tc.path, tc.body, "tok")
+			rec := newApp(asClient, &fakeCatalog{}, &fakeCart{err: tc.err}).do(t, tc.method, tc.path, tc.body, "tok")
 			if rec.Code != tc.want {
 				t.Errorf("status: got %d, want %d", rec.Code, tc.want)
 			}

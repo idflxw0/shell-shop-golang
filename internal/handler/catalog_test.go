@@ -47,7 +47,7 @@ var keyboard = domain.Product{
 }
 
 func TestSearchRequiresAuthentication(t *testing.T) {
-	rec := doWith(t, &fakeAuth{}, &fakeCatalog{}, &fakeCart{}, "GET", "/products/search", "", "")
+	rec := newApp(&fakeAuth{}, &fakeCatalog{}, &fakeCart{}).do(t, "GET", "/products/search", "", "")
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("status: got %d, want 401", rec.Code)
 	}
@@ -55,8 +55,7 @@ func TestSearchRequiresAuthentication(t *testing.T) {
 
 func TestSearchPassesTheCriteriaAndShapesTheResponse(t *testing.T) {
 	catalog := &fakeCatalog{products: []domain.Product{keyboard}}
-	rec := doWith(t, asClient, catalog, &fakeCart{}, "GET",
-		"/products/search?q=key&category=Hardware&min_price=1000&max_price=20000", "", "tok")
+	rec := newApp(asClient, catalog, &fakeCart{}).do(t, "GET", "/products/search?q=key&category=Hardware&min_price=1000&max_price=20000", "", "tok")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status: got %d (%s)", rec.Code, rec.Body.String())
@@ -90,7 +89,7 @@ func TestSearchPassesTheCriteriaAndShapesTheResponse(t *testing.T) {
 }
 
 func TestSearchWithoutResultsReturnsAnEmptyList(t *testing.T) {
-	rec := doWith(t, asClient, &fakeCatalog{}, &fakeCart{}, "GET", "/products/search", "", "tok")
+	rec := newApp(asClient, &fakeCatalog{}, &fakeCart{}).do(t, "GET", "/products/search", "", "tok")
 	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"products":[]}` {
 		t.Errorf("got %d %s, want 200 {\"products\":[]}", rec.Code, rec.Body.String())
 	}
@@ -98,12 +97,12 @@ func TestSearchWithoutResultsReturnsAnEmptyList(t *testing.T) {
 
 func TestSearchRejectsBadPrices(t *testing.T) {
 	for _, path := range []string{"/products/search?min_price=abc", "/products/search?max_price=1.5"} {
-		rec := doWith(t, asClient, &fakeCatalog{}, &fakeCart{}, "GET", path, "", "tok")
+		rec := newApp(asClient, &fakeCatalog{}, &fakeCart{}).do(t, "GET", path, "", "tok")
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: got %d, want 400", path, rec.Code)
 		}
 	}
-	rec := doWith(t, asClient, &fakeCatalog{err: domain.ErrInvalidInput}, &fakeCart{}, "GET", "/products/search", "", "tok")
+	rec := newApp(asClient, &fakeCatalog{err: domain.ErrInvalidInput}, &fakeCart{}).do(t, "GET", "/products/search", "", "tok")
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("service validation error: got %d, want 400", rec.Code)
 	}
@@ -111,16 +110,16 @@ func TestSearchRejectsBadPrices(t *testing.T) {
 
 func TestGetProduct(t *testing.T) {
 	catalog := &fakeCatalog{product: keyboard}
-	rec := doWith(t, asClient, catalog, &fakeCart{}, "GET", "/products/PDT-SF8X26", "", "tok")
+	rec := newApp(asClient, catalog, &fakeCart{}).do(t, "GET", "/products/PDT-SF8X26", "", "tok")
 	if rec.Code != http.StatusOK || catalog.lookedUp != "PDT-SF8X26" {
 		t.Errorf("got %d, looked up %q", rec.Code, catalog.lookedUp)
 	}
 
-	rec = doWith(t, asClient, &fakeCatalog{err: domain.ErrNotFound}, &fakeCart{}, "GET", "/products/PDT-NOPE00", "", "tok")
+	rec = newApp(asClient, &fakeCatalog{err: domain.ErrNotFound}, &fakeCart{}).do(t, "GET", "/products/PDT-NOPE00", "", "tok")
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("unknown product: got %d, want 404", rec.Code)
 	}
-	rec = doWith(t, &fakeAuth{}, &fakeCatalog{}, &fakeCart{}, "GET", "/products/PDT-SF8X26", "", "")
+	rec = newApp(&fakeAuth{}, &fakeCatalog{}, &fakeCart{}).do(t, "GET", "/products/PDT-SF8X26", "", "")
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("no token: got %d, want 401", rec.Code)
 	}
@@ -128,7 +127,7 @@ func TestGetProduct(t *testing.T) {
 
 func TestSearchRouteWinsOverTheBusinessIDRoute(t *testing.T) {
 	catalog := &fakeCatalog{}
-	doWith(t, asClient, catalog, &fakeCart{}, "GET", "/products/search?q=x", "", "tok")
+	newApp(asClient, catalog, &fakeCart{}).do(t, "GET", "/products/search?q=x", "", "tok")
 	if catalog.lookedUp != "" {
 		t.Errorf("/products/search was handled as a product lookup of %q", catalog.lookedUp)
 	}
@@ -139,7 +138,7 @@ func TestCreateProduct(t *testing.T) {
 
 	t.Run("admin creates", func(t *testing.T) {
 		catalog := &fakeCatalog{product: keyboard}
-		rec := doWith(t, asAdmin, catalog, &fakeCart{}, "POST", "/admin/products", body, "tok")
+		rec := newApp(asAdmin, catalog, &fakeCart{}).do(t, "POST", "/admin/products", body, "tok")
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("status: got %d (%s)", rec.Code, rec.Body.String())
 		}
@@ -152,13 +151,13 @@ func TestCreateProduct(t *testing.T) {
 	})
 	t.Run("client is forbidden", func(t *testing.T) {
 		catalog := &fakeCatalog{}
-		rec := doWith(t, asClient, catalog, &fakeCart{}, "POST", "/admin/products", body, "tok")
+		rec := newApp(asClient, catalog, &fakeCart{}).do(t, "POST", "/admin/products", body, "tok")
 		if rec.Code != http.StatusForbidden || len(catalog.created) != 0 {
 			t.Errorf("got %d, created %d", rec.Code, len(catalog.created))
 		}
 	})
 	t.Run("no token", func(t *testing.T) {
-		rec := doWith(t, &fakeAuth{}, &fakeCatalog{}, &fakeCart{}, "POST", "/admin/products", body, "")
+		rec := newApp(&fakeAuth{}, &fakeCatalog{}, &fakeCart{}).do(t, "POST", "/admin/products", body, "")
 		if rec.Code != http.StatusUnauthorized {
 			t.Errorf("got %d, want 401", rec.Code)
 		}
@@ -168,12 +167,12 @@ func TestCreateProduct(t *testing.T) {
 			"malformed": `{nope`,
 			"unknown":   `{"name":"x","price_ht_cents":1,"hacker":true}`,
 		} {
-			rec := doWith(t, asAdmin, &fakeCatalog{}, &fakeCart{}, "POST", "/admin/products", b, "tok")
+			rec := newApp(asAdmin, &fakeCatalog{}, &fakeCart{}).do(t, "POST", "/admin/products", b, "tok")
 			if rec.Code != http.StatusBadRequest {
 				t.Errorf("%s: got %d, want 400", name, rec.Code)
 			}
 		}
-		rec := doWith(t, asAdmin, &fakeCatalog{err: domain.ErrInvalidInput}, &fakeCart{}, "POST", "/admin/products", body, "tok")
+		rec := newApp(asAdmin, &fakeCatalog{err: domain.ErrInvalidInput}, &fakeCart{}).do(t, "POST", "/admin/products", body, "tok")
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("service validation: got %d, want 400", rec.Code)
 		}

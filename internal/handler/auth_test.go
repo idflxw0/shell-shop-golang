@@ -65,10 +65,21 @@ func (f *fakeAuth) Authenticate(ctx context.Context, token string) (domain.User,
 	return f.authUser, f.authErr
 }
 
-// do sends a request through the real router and returns the recorded response.
-func do(t *testing.T, fake *fakeAuth, method, path, body, token string) *httptest.ResponseRecorder {
+// app is the real router with scripted services behind it.
+type app struct {
+	auth    *fakeAuth
+	catalog *fakeCatalog
+	cart    *fakeCart
+}
+
+func newApp(auth *fakeAuth, catalog *fakeCatalog, cart *fakeCart) app {
+	return app{auth: auth, catalog: catalog, cart: cart}
+}
+
+// do sends a request through the router and returns the recorded response.
+func (a app) do(t *testing.T, method, path, body, token string) *httptest.ResponseRecorder {
 	t.Helper()
-	router := NewRouter(NewAuthHandler(fake))
+	router := NewRouter(NewAuthHandler(a.auth), NewCatalogHandler(a.catalog), NewCartHandler(a.cart))
 
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	if token != "" {
@@ -77,6 +88,12 @@ func do(t *testing.T, fake *fakeAuth, method, path, body, token string) *httptes
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 	return rec
+}
+
+// do is a shortcut for tests that only script the auth service.
+func do(t *testing.T, fake *fakeAuth, method, path, body, token string) *httptest.ResponseRecorder {
+	t.Helper()
+	return newApp(fake, &fakeCatalog{}, &fakeCart{}).do(t, method, path, body, token)
 }
 
 const registerBody = `{"email":"a@b.co","password":"longenough","username":"al","first_name":"Al","last_name":"Ma"}`
