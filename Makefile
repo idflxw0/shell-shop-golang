@@ -66,7 +66,7 @@ tidy: ## Sync go.mod/go.sum with the imports
 run-server: ## Run the HTTP API
 	$(GO_TTY) run ./cmd/server
 
-seed: ## Create the administrator from ADMIN_EMAIL / ADMIN_PASSWORD
+seed: ## Create the administrator and the demo products (safe to re-run)
 	$(GO_TTY) run ./cmd/server seed
 
 run-client: ## Run the client TUI

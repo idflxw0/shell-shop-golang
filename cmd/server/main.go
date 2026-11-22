@@ -1,7 +1,7 @@
 // Command server runs the HTTP API, or one of its maintenance subcommands:
 //
 //	server        start the API
-//	server seed   create the administrator account (and, later, demo data)
+//	server seed   create the administrator account and the demo products
 package main
 
 import (
@@ -33,12 +33,13 @@ func main() {
 	sessions := repository.NewSessionRepo(db)
 	codes := repository.NewVerificationCodeRepo(db)
 	authService := service.NewAuthService(users, sessions, codes, mailer)
+	catalogService := service.NewCatalogService(repository.NewProductRepo(db))
 
 	switch flag.Arg(0) {
 	case "":
 		serve(cfg, authService)
 	case "seed":
-		seed(cfg, authService)
+		seed(cfg, authService, catalogService)
 	default:
 		log.Fatalf("unknown command %q (expected: seed)", flag.Arg(0))
 	}
@@ -73,8 +74,9 @@ func serve(cfg config.Config, authService *service.AuthService) {
 	log.Fatal(http.ListenAndServe(cfg.ListenAddr, router))
 }
 
-// seed creates (or refreshes) the administrator from ADMIN_EMAIL and ADMIN_PASSWORD.
-func seed(cfg config.Config, authService *service.AuthService) {
+// seed creates (or refreshes) the administrator from ADMIN_EMAIL and ADMIN_PASSWORD,
+// then adds the demo products that are missing. It is safe to run many times.
+func seed(cfg config.Config, authService *service.AuthService, catalog *service.CatalogService) {
 	if cfg.AdminEmail == "" || cfg.AdminPassword == "" {
 		log.Fatal("seed: ADMIN_EMAIL and ADMIN_PASSWORD must be set")
 	}
@@ -84,4 +86,10 @@ func seed(cfg config.Config, authService *service.AuthService) {
 		log.Fatalf("seed: %v", err)
 	}
 	log.Printf("seed: administrator %s is ready (id %d)", admin.Email, admin.ID)
+
+	created, err := catalog.SeedSamples(context.Background())
+	if err != nil {
+		log.Fatalf("seed: products: %v", err)
+	}
+	log.Printf("seed: %d demo products created", created)
 }
