@@ -30,7 +30,7 @@ internal/domain   entities, business rules (TTC calc, status state machine, vali
 internal/service  use cases (AuthService, CartService, OrderService...); depends on domain interfaces only
 internal/repository  database/sql: connection, migration runner, repository implementations of the domain interfaces
 internal/id       business-id generator (PDT-/BSK-/CMD-)
-internal/handler  http handlers (thin), routing (net/http ServeMux), middleware, dto/ (request/response structs + mapping to domain)
+internal/handler  http handlers (thin), routing (net/http ServeMux), middleware, and the request/response structs with their mapping to domain (`dto_auth.go`, `dto_catalog.go`, `dto_cart.go`, `dto_order.go`: one file per feature, same package)
 internal/auth     pbkdf2 hashing, session token generation
 internal/mail     Mailer interface + smtp (Mailpit) / log impls
 internal/apiclient  typed HTTP client used by both TUIs
@@ -83,7 +83,7 @@ Clean-architecture style, adapted to Go. Imports only point inward:
 - **Repository interfaces live in `domain`** (`UserRepository`, `SessionRepository`, ...). Go interfaces are satisfied implicitly, so `repository` implements them without importing anything extra and the dependency points inward.
 - **Service interfaces are declared by their consumer.** The small `authService` interface a handler needs lives in `internal/handler`, because its methods use `service` types (`RegisterInput`, `LoginResult`) and `domain` must not import `service`. The real `*service.AuthService` satisfies it, and handler tests pass a fake.
 - **Wiring is manual** in `cmd/server/main.go`: `repository.NewUserRepo(db)` → `service.NewAuthService(repo)` → `handler.NewAuthHandler(svc)`. No DI container.
-- **DTOs** (with `json` tags) live in `internal/handler/dto`; `domain` entities carry no tags. Handlers map dto ⇄ domain.
+- **DTOs** (with `json` tags) live in `internal/handler`, in one `dto_<feature>.go` file per feature (a separate `dto` package would force exporting every type for no benefit); `domain` entities carry no tags. Handlers map dto ⇄ domain.
 - **Errors:** `domain` defines sentinel errors (`ErrNotFound`, `ErrEmailTaken`, ...). `repository` translates SQL errors into them; `handler` translates them into HTTP status codes.
 - **`context.Context`** is the first parameter of every service and repository method (`QueryRowContext`, `ExecContext`).
 - SQL lives only in `repository`; HTTP only in `handler`; business rules in `domain` / `service`.
