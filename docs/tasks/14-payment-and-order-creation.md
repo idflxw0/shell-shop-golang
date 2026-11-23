@@ -10,7 +10,7 @@ Pay the caller's cart: validate card details (format only), snapshot the cart in
 - [Task 12](12-cart-endpoints.md) (cart), [Task 13](13-orders-schema-repos-state-machine.md) (OrderRepo + state machine)
 
 ## Scope
-- [ ] `internal/domain`: `ValidateCard(number, expMonth, expYear, cvc)` — Luhn + length 13–19 (digits only), expiry is a real month **in the future**, CVC 3–4 digits. Hand-rolled, no lib.
+- [x] `internal/domain`: `ValidateCard(number, expMonth, expYear, cvc, now)` — number 13–19 digits (spaces and dashes removed first), month 1–12, 4-digit year, not expired (valid through the end of the expiry month), CVC 3–4 digits. **The Luhn check was dropped on purpose**: the subject only asks to be able to enter the card number, expiry and CVC (no Stripe, no real payment), and a strict checksum could reject a number typed in front of the teacher. Hand-rolled, `now` is a parameter so tests do not depend on the date, error messages never echo the card details ✅ 2026-11-23
 - [ ] `POST /cart/pay` `{card_number, exp_month, exp_year, cvc}`:
   - [ ] load cart with items; `400` if empty
   - [ ] `ValidateCard` → `400` on failure
