@@ -15,6 +15,17 @@ type fakeCartRepo struct {
 	catalog map[int64]domain.Product
 	cartIDs map[int64]int64         // user id -> cart id
 	lines   map[int64]map[int64]int // cart id -> product id -> qty
+	bids    map[int64]string        // cart id -> BSK- id, once it has been rotated
+	// outsideTx counts GetOrCreate and WithItems calls made with a context that does not carry the transaction.
+	outsideTx int
+}
+
+// bid returns the current BSK- id of a cart.
+func (f *fakeCartRepo) bid(cartID int64) string {
+	if v, ok := f.bids[cartID]; ok {
+		return v
+	}
+	return "BSK-TEST00"
 }
 
 func newFakeCartRepo() *fakeCartRepo {
@@ -25,21 +36,28 @@ func newFakeCartRepo() *fakeCartRepo {
 		},
 		cartIDs: map[int64]int64{},
 		lines:   map[int64]map[int64]int{},
+		bids:    map[int64]string{},
 	}
 }
 
 func (f *fakeCartRepo) GetOrCreate(ctx context.Context, userID int64) (domain.Cart, error) {
+	if !inFakeTx(ctx) {
+		f.outsideTx++
+	}
 	id, ok := f.cartIDs[userID]
 	if !ok {
 		id = int64(len(f.cartIDs) + 1)
 		f.cartIDs[userID] = id
 		f.lines[id] = map[int64]int{}
 	}
-	return domain.Cart{ID: id, UserID: userID, BusinessID: "BSK-TEST00"}, nil
+	return domain.Cart{ID: id, UserID: userID, BusinessID: f.bid(id)}, nil
 }
 
 func (f *fakeCartRepo) WithItems(ctx context.Context, cartID int64) (domain.Cart, error) {
-	cart := domain.Cart{ID: cartID, BusinessID: "BSK-TEST00"}
+	if !inFakeTx(ctx) {
+		f.outsideTx++
+	}
+	cart := domain.Cart{ID: cartID, BusinessID: f.bid(cartID)}
 	for productID, qty := range f.lines[cartID] {
 		p := f.catalog[productID]
 		cart.Items = append(cart.Items, domain.CartItem{
