@@ -93,7 +93,7 @@ func serve(cfg config.Config, svc services) {
 		handler.NewAuthHandler(svc.auth),
 		handler.NewCatalogHandler(svc.catalog),
 		handler.NewCartHandler(svc.cart),
-		handler.NewOrderHandler(svc.orders),
+		handler.NewOrderHandler(svc.orders, svc.orderAdmin),
 	)
 	log.Printf("listening on %s", cfg.ListenAddr)
 	log.Fatal(http.ListenAndServe(cfg.ListenAddr, router))

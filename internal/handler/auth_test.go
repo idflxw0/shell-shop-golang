@@ -71,16 +71,17 @@ type app struct {
 	catalog *fakeCatalog
 	cart    *fakeCart
 	orders  *fakeOrders
+	admin   *fakeOrderAdmin
 }
 
 func newApp(auth *fakeAuth, catalog *fakeCatalog, cart *fakeCart) app {
-	return app{auth: auth, catalog: catalog, cart: cart, orders: &fakeOrders{}}
+	return app{auth: auth, catalog: catalog, cart: cart, orders: &fakeOrders{}, admin: &fakeOrderAdmin{}}
 }
 
 // do sends a request through the router and returns the recorded response.
 func (a app) do(t *testing.T, method, path, body, token string) *httptest.ResponseRecorder {
 	t.Helper()
-	router := NewRouter(NewAuthHandler(a.auth), NewCatalogHandler(a.catalog), NewCartHandler(a.cart), NewOrderHandler(a.orders))
+	router := NewRouter(NewAuthHandler(a.auth), NewCatalogHandler(a.catalog), NewCartHandler(a.cart), NewOrderHandler(a.orders, a.admin))
 
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	if token != "" {

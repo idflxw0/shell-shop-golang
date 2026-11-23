@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -16,9 +17,20 @@ import (
 // fakeOrders is a scripted stand-in for the order service.
 type fakeOrders struct {
 	order domain.Order
+	list  []domain.Order
 	err   error
 	calls []string
 	card  service.PayInput
+}
+
+func (f *fakeOrders) ListMine(ctx context.Context, userID int64) ([]domain.Order, error) {
+	f.calls = append(f.calls, fmt.Sprintf("list:%d", userID))
+	return f.list, f.err
+}
+
+func (f *fakeOrders) GetMine(ctx context.Context, userID int64, bid string) (domain.Order, error) {
+	f.calls = append(f.calls, fmt.Sprintf("getmine:%d:%s", userID, bid))
+	return f.order, f.err
 }
 
 func (f *fakeOrders) Pay(ctx context.Context, userID int64, in service.PayInput) (domain.Order, error) {

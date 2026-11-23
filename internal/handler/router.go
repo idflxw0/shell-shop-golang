@@ -44,5 +44,11 @@ func NewRouter(auth *AuthHandler, catalog *CatalogHandler, cart *CartHandler, or
 	mux.Handle("PATCH /cart/items/{product_id}", authed(cart.SetItemQty))
 	mux.Handle("DELETE /cart/items/{product_id}", authed(cart.RemoveItem))
 	mux.Handle("POST /cart/pay", authed(orders.Pay))
+
+	// Orders.
+	mux.Handle("GET /orders", authed(orders.List))
+	mux.Handle("GET /orders/{business_id}", authed(orders.Get))
+	mux.Handle("PATCH /admin/orders/{business_id}/status", admin(orders.ChangeStatus))
+	mux.Handle("POST /admin/orders", admin(orders.CreateOrder))
 	return mux
 }

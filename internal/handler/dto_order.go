@@ -69,3 +69,42 @@ func toOrderResponse(o domain.Order) orderResponse {
 		Items: items, History: history,
 	}
 }
+
+type orderSummaryResponse struct {
+	BusinessID    string    `json:"business_id"`
+	Status        string    `json:"status"`
+	TotalTTCCents int64     `json:"total_ttc_cents"`
+	CreatedAt     time.Time `json:"created_at"`
+}
+
+type ordersResponse struct {
+	Orders []orderSummaryResponse `json:"orders"`
+}
+
+func toOrdersResponse(orders []domain.Order) ordersResponse {
+	out := make([]orderSummaryResponse, 0, len(orders))
+	for _, o := range orders {
+		out = append(out, orderSummaryResponse{
+			BusinessID: o.BusinessID, Status: string(o.Status), TotalTTCCents: o.TotalTTCCents, CreatedAt: o.CreatedAt,
+		})
+	}
+	return ordersResponse{Orders: out}
+}
+
+// changeStatusRequest is the body of PATCH /admin/orders/{business_id}/status.
+type changeStatusRequest struct {
+	Status string `json:"status"`
+	Reason string `json:"reason"`
+}
+
+// adminOrderRequest is the body of POST /admin/orders.
+type adminOrderRequest struct {
+	UserID int64                   `json:"user_id"`
+	Status string                  `json:"status"`
+	Items  []adminOrderItemRequest `json:"items"`
+}
+
+type adminOrderItemRequest struct {
+	ProductID int64 `json:"product_id"`
+	Qty       int   `json:"qty"`
+}
