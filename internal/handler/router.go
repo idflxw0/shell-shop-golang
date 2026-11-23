@@ -15,7 +15,7 @@ func adminPing(w http.ResponseWriter, r *http.Request) {
 }
 
 // NewRouter returns a new HTTP router with all the routes registered.
-func NewRouter(auth *AuthHandler, catalog *CatalogHandler, cart *CartHandler) *http.ServeMux {
+func NewRouter(auth *AuthHandler, catalog *CatalogHandler, cart *CartHandler, orders *OrderHandler) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.HandleFunc("POST /auth/register", auth.Register)
@@ -43,5 +43,6 @@ func NewRouter(auth *AuthHandler, catalog *CatalogHandler, cart *CartHandler) *h
 	mux.Handle("POST /cart/items", authed(cart.AddItem))
 	mux.Handle("PATCH /cart/items/{product_id}", authed(cart.SetItemQty))
 	mux.Handle("DELETE /cart/items/{product_id}", authed(cart.RemoveItem))
+	mux.Handle("POST /cart/pay", authed(orders.Pay))
 	return mux
 }
