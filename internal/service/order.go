@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/idflxw0/shell-shop-golang/internal/domain"
@@ -87,4 +88,38 @@ func (s *OrderService) Pay(ctx context.Context, userID int64, in PayInput) (doma
 		return domain.Order{}, err
 	}
 	return order, nil
+}
+
+// ListMine returns the orders of a user, newest first, without their lines.
+func (s *OrderService) ListMine(ctx context.Context, userID int64) ([]domain.Order, error) {
+	return s.orders.ListForUser(ctx, userID)
+}
+
+// GetOrder returns an order with its lines and history. A client can only see
+// their own orders; an administrator can see any.
+func (s *OrderService) GetOrder(ctx context.Context, actor domain.User, businessID string) (domain.Order, error) {
+	id := strings.ToUpper(strings.TrimSpace(businessID))
+	order, err := s.orders.FindByBusinessID(ctx, id)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	if actor.Role != domain.RoleAdmin && order.UserID != actor.ID {
+		return domain.Order{}, domain.ErrNotFound
+	}
+	return order, nil
+}
+
+// ChangeStatus moves an order to a new status (administrators only, enforced by the route).
+func (s *OrderService) ChangeStatus(ctx context.Context, admin domain.User, businessID string, to domain.Status, reason string) (domain.Order, error) {
+	order, err := s.orders.FindByBusinessID(ctx, strings.ToUpper(strings.TrimSpace(businessID)))
+	if err != nil {
+		return domain.Order{}, err
+	}
+
+	if err := domain.ValidateStatusChange(order.Status, to, reason); err != nil {
+		return domain.Order{}, err
+	}
+
+	// "from" makes the update fail with ErrConflict if another admin changed the order first.
+	return s.orders.UpdateStatus(ctx, order.ID, order.Status, to, reason, admin.ID)
 }
