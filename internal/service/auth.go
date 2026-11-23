@@ -47,6 +47,12 @@ func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
+// validEmail reports whether email is a plain, already normalised address.
+func validEmail(email string) bool {
+	addr, err := mail.ParseAddress(email)
+	return err == nil && addr.Address == email
+}
+
 // RegisterInput holds the data needed to register a new client.
 type RegisterInput struct {
 	Email     string
@@ -70,8 +76,7 @@ func (in RegisterInput) validate() (RegisterInput, error) {
 	in.FirstName = strings.TrimSpace(in.FirstName)
 	in.LastName = strings.TrimSpace(in.LastName)
 
-	addr, err := mail.ParseAddress(in.Email)
-	if err != nil || addr.Address != in.Email {
+	if !validEmail(in.Email) {
 		return RegisterInput{}, fmt.Errorf("%w: email is not valid", domain.ErrInvalidInput)
 	}
 	if len(in.Password) < minPasswordLength {

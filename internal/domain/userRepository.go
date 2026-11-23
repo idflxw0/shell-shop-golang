@@ -41,4 +41,36 @@ type UserRepository interface {
 
 	// UpdatePassword updates a user's password hash and salt in the database.
 	UpdatePassword(ctx context.Context, id int64, hash, salt []byte) error
+
+	// List returns users ordered by id, optionally filtered by a text found in their email, username or names.
+	List(ctx context.Context, q string) ([]User, error)
+
+	// Update changes the non-nil fields of a user and returns it. It returns ErrNotFound if the user does not
+	// exist, and ErrEmailTaken or ErrUsernameTaken if the new value is already used.
+	Update(ctx context.Context, id int64, u UserUpdate) (User, error)
+
+	// Delete removes a user with their sessions, cart and codes. It returns ErrNotFound if the user does not
+	// exist, and ErrConflict if they have orders or have changed order statuses.
+	Delete(ctx context.Context, id int64) error
+
+	// CountAdmins returns how many administrators exist.
+	CountAdmins(ctx context.Context) (int, error)
+}
+
+// UserUpdate holds the fields to change on a user; a nil field is left as it is.
+type UserUpdate struct {
+	Email        *string
+	Username     *string
+	FirstName    *string
+	LastName     *string
+	Role         *string
+	Confirmed    *bool
+	PasswordHash []byte
+	PasswordSalt []byte
+}
+
+// IsEmpty reports whether nothing would change.
+func (u UserUpdate) IsEmpty() bool {
+	return u.Email == nil && u.Username == nil && u.FirstName == nil && u.LastName == nil &&
+		u.Role == nil && u.Confirmed == nil && u.PasswordHash == nil
 }

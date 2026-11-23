@@ -25,6 +25,7 @@ type services struct {
 	cart       *service.CartService
 	orders     *service.OrderService
 	orderAdmin *service.OrderAdminService
+	userAdmin  *service.UserAdminService
 }
 
 func main() {
@@ -53,6 +54,7 @@ func main() {
 		cart:       service.NewCartService(carts),
 		orders:     service.NewOrderService(orders, carts, repository.NewTransactor(db)),
 		orderAdmin: service.NewOrderAdminService(orders, users, products),
+		userAdmin:  service.NewUserAdminService(users),
 	}
 
 	switch flag.Arg(0) {
@@ -94,6 +96,7 @@ func serve(cfg config.Config, svc services) {
 		handler.NewCatalogHandler(svc.catalog),
 		handler.NewCartHandler(svc.cart),
 		handler.NewOrderHandler(svc.orders, svc.orderAdmin),
+		handler.NewUserAdminHandler(svc.userAdmin),
 	)
 	log.Printf("listening on %s", cfg.ListenAddr)
 	log.Fatal(http.ListenAndServe(cfg.ListenAddr, router))
