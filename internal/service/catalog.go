@@ -58,7 +58,7 @@ func (s *CatalogService) Create(ctx context.Context, in domain.NewProduct) (doma
 
 // GetByBusinessID returns a product by its PDT- id (case-insensitive). It returns ErrNotFound if there is none.
 func (s *CatalogService) GetByBusinessID(ctx context.Context, businessID string) (domain.Product, error) {
-	return s.products.FindByBusinessID(ctx, strings.ToUpper(strings.TrimSpace(businessID)))
+	return s.products.FindByBusinessID(ctx, normalizeBusinessID(businessID))
 }
 
 // Search returns the products matching the criteria, ordered by name.

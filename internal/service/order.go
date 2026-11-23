@@ -8,8 +8,7 @@ import (
 	"github.com/idflxw0/shell-shop-golang/internal/domain"
 )
 
-// PayInput holds the card details given to pay a cart. They are checked and then
-// forgotten: never stored, never logged.
+// PayInput holds the card details given to pay a cart. They are never stored or logged.
 type PayInput struct {
 	CardNumber string
 	ExpMonth   int
@@ -17,17 +16,22 @@ type PayInput struct {
 	CVC        string
 }
 
-// OrderService implements the use cases around orders.
+// OrderService implements the use cases of a customer around orders.
 type OrderService struct {
 	orders domain.OrderRepository
 	carts  domain.CartRepository
 	tx     domain.Transactor
-	now    func() time.Time // time.Now, replaced in tests so card expiry is testable
+	now    func() time.Time // replaced in tests so card expiry is testable
 }
 
 // NewOrderService builds an OrderService from its repositories and a transactor.
 func NewOrderService(orders domain.OrderRepository, carts domain.CartRepository, tx domain.Transactor) *OrderService {
 	return &OrderService{orders: orders, carts: carts, tx: tx, now: time.Now}
+}
+
+// normalizeBusinessID makes an id typed by a user comparable: no spaces, upper case.
+func normalizeBusinessID(id string) string {
+	return strings.ToUpper(strings.TrimSpace(id))
 }
 
 // Pay pays the cart of a user: it checks the card, then, in ONE transaction,
@@ -95,31 +99,15 @@ func (s *OrderService) ListMine(ctx context.Context, userID int64) ([]domain.Ord
 	return s.orders.ListForUser(ctx, userID)
 }
 
-// GetOrder returns an order with its lines and history. A client can only see
-// their own orders; an administrator can see any.
-func (s *OrderService) GetOrder(ctx context.Context, actor domain.User, businessID string) (domain.Order, error) {
-	id := strings.ToUpper(strings.TrimSpace(businessID))
-	order, err := s.orders.FindByBusinessID(ctx, id)
+// GetMine returns one of the user's orders. Someone else's order is reported as
+// not found, so a user cannot discover which order ids exist.
+func (s *OrderService) GetMine(ctx context.Context, userID int64, businessID string) (domain.Order, error) {
+	order, err := s.orders.FindByBusinessID(ctx, normalizeBusinessID(businessID))
 	if err != nil {
 		return domain.Order{}, err
 	}
-	if actor.Role != domain.RoleAdmin && order.UserID != actor.ID {
+	if order.UserID != userID {
 		return domain.Order{}, domain.ErrNotFound
 	}
 	return order, nil
-}
-
-// ChangeStatus moves an order to a new status (administrators only, enforced by the route).
-func (s *OrderService) ChangeStatus(ctx context.Context, admin domain.User, businessID string, to domain.Status, reason string) (domain.Order, error) {
-	order, err := s.orders.FindByBusinessID(ctx, strings.ToUpper(strings.TrimSpace(businessID)))
-	if err != nil {
-		return domain.Order{}, err
-	}
-
-	if err := domain.ValidateStatusChange(order.Status, to, reason); err != nil {
-		return domain.Order{}, err
-	}
-
-	// "from" makes the update fail with ErrConflict if another admin changed the order first.
-	return s.orders.UpdateStatus(ctx, order.ID, order.Status, to, reason, admin.ID)
 }

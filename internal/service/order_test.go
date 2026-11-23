@@ -33,6 +33,9 @@ type fakeOrderRepo struct {
 	created   []domain.NewOrder
 	err       error
 	outsideTx int
+	byBID     map[string]domain.Order
+	list      []domain.Order
+	updates   []string
 }
 
 func (f *fakeOrderRepo) Create(ctx context.Context, n domain.NewOrder) (domain.Order, error) {

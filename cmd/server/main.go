@@ -20,10 +20,11 @@ import (
 
 // services groups the use cases the commands need.
 type services struct {
-	auth    *service.AuthService
-	catalog *service.CatalogService
-	cart    *service.CartService
-	orders  *service.OrderService
+	auth       *service.AuthService
+	catalog    *service.CatalogService
+	cart       *service.CartService
+	orders     *service.OrderService
+	orderAdmin *service.OrderAdminService
 }
 
 func main() {
@@ -37,17 +38,21 @@ func main() {
 		log.Fatal(err)
 	}
 
+	users := repository.NewUserRepo(db)
+	products := repository.NewProductRepo(db)
 	carts := repository.NewCartRepo(db)
+	orders := repository.NewOrderRepo(db)
 	svc := services{
 		auth: service.NewAuthService(
-			repository.NewUserRepo(db),
+			users,
 			repository.NewSessionRepo(db),
 			repository.NewVerificationCodeRepo(db),
 			mailer,
 		),
-		catalog: service.NewCatalogService(repository.NewProductRepo(db)),
-		cart:    service.NewCartService(carts),
-		orders:  service.NewOrderService(repository.NewOrderRepo(db), carts, repository.NewTransactor(db)),
+		catalog:    service.NewCatalogService(products),
+		cart:       service.NewCartService(carts),
+		orders:     service.NewOrderService(orders, carts, repository.NewTransactor(db)),
+		orderAdmin: service.NewOrderAdminService(orders, users, products),
 	}
 
 	switch flag.Arg(0) {

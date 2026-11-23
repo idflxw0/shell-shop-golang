@@ -25,3 +25,4 @@ Clients read their own orders; admins change status and create orders on behalf 
 - Reuse the snapshot builder from [Task 14](14-payment-and-order-creation.md) for `POST /admin/orders`.
 - `changed_by` on every history row = the acting admin's user id.
 - Don't expose an edit-items or delete-order endpoint — orders are immutable except status.
+- Service layout (decided 2026-11-23): two services in `internal/service`, split by audience. `OrderService` (`order.go`) is the customer side: `Pay`, `ListMine`, `GetMine(userID, id)` (someone else's order is `ErrNotFound`, never "forbidden"). `OrderAdminService` (`order_admin.go`) is the admin side: `Get(id)`, `ChangeStatus`, `CreateForUser` (dependencies: orders, users, products). No role `if` inside the services: the `/admin/...` routes are behind `RequireAdmin`.
