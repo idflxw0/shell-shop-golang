@@ -1,0 +1,141 @@
+package admin
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
+
+	"github.com/idflxw0/shell-shop-golang/internal/apiclient"
+	"github.com/idflxw0/shell-shop-golang/internal/tui/ui"
+)
+
+const requestTimeout = 15 * time.Second
+
+type screen int
+
+const (
+	screenLogin screen = iota
+	screenMenu
+)
+
+var menuItems = []string{"Orders", "Products", "Users", "Log out"}
+
+// Model is the root model of the admin app.
+type Model struct {
+	api     *apiclient.Client
+	screen  screen
+	form    *huh.Form
+	spinner spinner.Model
+	loading bool
+	err     string
+	notice  string
+	cursor  int
+}
+
+// New builds the root model around an API client.
+func New(api *apiclient.Client) Model {
+	return Model{api: api, form: newLoginForm(), spinner: spinner.New()}
+}
+
+func (m Model) Init() tea.Cmd { return m.form.Init() }
+
+func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.KeyPressMsg:
+		if msg.String() == "ctrl+c" {
+			return m, tea.Quit
+		}
+		if m.screen == screenMenu {
+			return m.updateMenu(msg)
+		}
+	case spinner.TickMsg:
+		if !m.loading {
+			return m, nil
+		}
+		var cmd tea.Cmd
+		m.spinner, cmd = m.spinner.Update(msg)
+		return m, cmd
+	case loginDoneMsg:
+		return m.handleLogin(msg)
+	case logoutDoneMsg:
+		return m.handleLogout()
+	}
+	if m.screen == screenLogin && !m.loading {
+		return m.updateLogin(msg)
+	}
+	return m, nil
+}
+
+func (m Model) View() tea.View {
+	var body string
+	switch m.screen {
+	case screenLogin:
+		body = m.loginView()
+	case screenMenu:
+		body = m.menuView()
+	}
+	v := tea.NewView(ui.TitleStyle.Render("Shell Shop - Administration") + "\n\n" + body + "\n")
+	v.AltScreen = true
+	return v
+}
+
+// updateMenu handles the keys of the main menu.
+func (m Model) updateMenu(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	m.notice = ""
+	switch key.String() {
+	case "q":
+		return m, tea.Quit
+	case "up", "k":
+		if m.cursor > 0 {
+			m.cursor--
+		}
+	case "down", "j":
+		if m.cursor < len(menuItems)-1 {
+			m.cursor++
+		}
+	case "enter":
+		if menuItems[m.cursor] == "Log out" {
+			return m, logoutCmd(m.api)
+		}
+		m.notice = menuItems[m.cursor] + " is not available yet."
+	}
+	return m, nil
+}
+
+func (m Model) menuView() string {
+	var b strings.Builder
+	b.WriteString("What would you like to manage?\n\n")
+	for i, item := range menuItems {
+		if i == m.cursor {
+			b.WriteString(ui.SelectedStyle.Render("> "+item) + "\n")
+		} else {
+			b.WriteString("  " + item + "\n")
+		}
+	}
+	if m.notice != "" {
+		b.WriteString("\n" + m.notice + "\n")
+	}
+	return b.String() + "\n" + ui.HelpStyle.Render("up/down: move  enter: select  q: quit")
+}
+
+type logoutDoneMsg struct{ err error }
+
+// logoutCmd closes the session on the server in the background.
+func logoutCmd(api *apiclient.Client) tea.Cmd {
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+		defer cancel()
+		return logoutDoneMsg{err: api.Logout(ctx)}
+	}
+}
+
+// handleLogout goes back to a fresh login form. The token is dropped locally even if the server was unreachable.
+func (m Model) handleLogout() (tea.Model, tea.Cmd) {
+	m.screen, m.cursor, m.err, m.notice = screenLogin, 0, "", ""
+	m.form = newLoginForm()
+	return m, m.form.Init()
+}
