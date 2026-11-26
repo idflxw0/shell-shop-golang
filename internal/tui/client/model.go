@@ -1,12 +1,20 @@
 // Package client contains the bubbletea models for the client app.
 package client
 
-import tea "charm.land/bubbletea/v2"
+import (
+	tea "charm.land/bubbletea/v2"
 
-type Model struct{}
+	"github.com/idflxw0/shell-shop-golang/internal/apiclient"
+)
 
-func New() Model {
-	return Model{}
+// Model is the root model of the client app.
+type Model struct {
+	api *apiclient.Client
+}
+
+// New builds the root model around an API client.
+func New(api *apiclient.Client) Model {
+	return Model{api: api}
 }
 
 func (m Model) Init() tea.Cmd {
@@ -24,7 +32,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) View() tea.View {
-	v := tea.NewView("Shell Shop\n\nPress q to quit.\n")
+	content := titleStyle.Render("Shell Shop") + "\n\n" +
+		helpStyle.Render("Press q to quit.") + "\n"
+	v := tea.NewView(content)
 	v.AltScreen = true
 	return v
 }
