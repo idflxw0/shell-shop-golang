@@ -35,6 +35,7 @@ type fakeOrderRepo struct {
 	outsideTx int
 	byBID     map[string]domain.Order
 	list      []domain.Order
+	listedFor *int64
 	updates   []string
 }
 

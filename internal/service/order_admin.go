@@ -39,6 +39,11 @@ func (s *OrderAdminService) Get(ctx context.Context, businessID string) (domain.
 	return s.orders.FindByBusinessID(ctx, normalizeBusinessID(businessID))
 }
 
+// List returns the orders of everybody, newest first, or of one user when userID is not nil.
+func (s *OrderAdminService) List(ctx context.Context, userID *int64) ([]domain.Order, error) {
+	return s.orders.ListAll(ctx, userID)
+}
+
 // ChangeStatus moves an order to a new status (administrators only, enforced by the route).
 func (s *OrderAdminService) ChangeStatus(ctx context.Context, admin domain.User, businessID string, to domain.Status, reason string) (domain.Order, error) {
 	order, err := s.orders.FindByBusinessID(ctx, normalizeBusinessID(businessID))

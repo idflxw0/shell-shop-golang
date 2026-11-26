@@ -152,8 +152,14 @@ func (r *OrderRepo) load(ctx context.Context, q DBTX, where string, arg any) (do
 
 // ListForUser returns the orders of a user, newest first, without lines or history.
 func (r *OrderRepo) ListForUser(ctx context.Context, userID int64) ([]domain.Order, error) {
+	return r.ListAll(ctx, &userID)
+}
+
+// ListAll returns the orders of everybody, or of one user when userID is not nil, newest first, without lines or history.
+func (r *OrderRepo) ListAll(ctx context.Context, userID *int64) ([]domain.Order, error) {
+	// A nil pointer is sent as NULL, which disables the filter.
 	rows, err := conn(ctx, r.db).QueryContext(ctx,
-		`SELECT `+orderColumns+` FROM orders WHERE user_id = $1 ORDER BY created_at DESC, id DESC`, userID)
+		`SELECT `+orderColumns+` FROM orders WHERE $1::bigint IS NULL OR user_id = $1 ORDER BY created_at DESC, id DESC`, userID)
 	if err != nil {
 		return nil, err
 	}

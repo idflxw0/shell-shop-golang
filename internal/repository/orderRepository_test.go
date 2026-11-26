@@ -159,6 +159,39 @@ func TestOrderRepo_FindAndList(t *testing.T) {
 	}
 }
 
+func TestOrderRepo_ListAll(t *testing.T) {
+	f := newOrderFixture(t)
+	ctx := context.Background()
+
+	mine, _ := f.orders.Create(ctx, f.newOrder(domain.StatusPaid))
+	other := f.newOrder(domain.StatusPending)
+	other.UserID, other.ChangedBy = f.admin.ID, f.admin.ID
+	theirs, err := f.orders.Create(ctx, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := f.orders.ListAll(ctx, nil)
+	if err != nil || len(all) != 2 || all[0].ID != theirs.ID || all[1].ID != mine.ID {
+		t.Errorf("all orders, newest first: %+v, %v", all, err)
+	}
+	if all[0].UserID != f.admin.ID || all[1].UserID != f.client.ID {
+		t.Error("each order carries its owner")
+	}
+	if all[0].Items != nil || all[0].History != nil {
+		t.Error("the list is a summary, without lines or history")
+	}
+
+	one, err := f.orders.ListAll(ctx, &f.client.ID)
+	if err != nil || len(one) != 1 || one[0].ID != mine.ID {
+		t.Errorf("filtered on a user: %+v, %v", one, err)
+	}
+	nobody := int64(99999)
+	if none, err := f.orders.ListAll(ctx, &nobody); err != nil || len(none) != 0 {
+		t.Errorf("a user without orders: %v, %v", none, err)
+	}
+}
+
 func TestOrderRepo_UpdateStatusRecordsTheHistory(t *testing.T) {
 	f := newOrderFixture(t)
 	ctx := context.Background()

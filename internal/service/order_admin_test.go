@@ -21,6 +21,11 @@ func (f *fakeOrderRepo) ListForUser(ctx context.Context, userID int64) ([]domain
 	return f.list, nil
 }
 
+func (f *fakeOrderRepo) ListAll(ctx context.Context, userID *int64) ([]domain.Order, error) {
+	f.listedFor = userID
+	return f.list, f.err
+}
+
 func (f *fakeOrderRepo) UpdateStatus(ctx context.Context, id int64, from, to domain.Status, reason string, by int64) (domain.Order, error) {
 	f.updates = append(f.updates, fmt.Sprintf("%d:%s>%s:%q:by%d", id, from, to, reason, by))
 	if f.err != nil {
@@ -112,6 +117,25 @@ func TestAdminGetReadsAnyOrder(t *testing.T) {
 	}
 	if _, err := svc.Get(context.Background(), "CMD-ZZZZZZ"); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("unknown order: got %v", err)
+	}
+}
+
+func TestAdminListReturnsOrdersOfEverybodyOrOfOneUser(t *testing.T) {
+	repo := &fakeOrderRepo{list: []domain.Order{order9}}
+	svc := newOrderSvc(repo)
+
+	got, err := svc.List(context.Background(), nil)
+	if err != nil || len(got) != 1 || repo.listedFor != nil {
+		t.Errorf("all: got %+v, %v, filter %v", got, err, repo.listedFor)
+	}
+	id := int64(7)
+	if _, err := svc.List(context.Background(), &id); err != nil || repo.listedFor == nil || *repo.listedFor != 7 {
+		t.Errorf("one user: %v, filter %v", err, repo.listedFor)
+	}
+
+	repo.err = errors.New("db down")
+	if _, err := svc.List(context.Background(), nil); err == nil {
+		t.Error("a repository error must be returned")
 	}
 }
 
