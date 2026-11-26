@@ -18,6 +18,7 @@ const (
 	screenCart
 	screenPayment
 	screenReceipt
+	screenOrders
 )
 
 // Model is the root model of the client app.
@@ -30,10 +31,10 @@ type Model struct {
 	err      string
 	role     string
 	cursor   int
-	notice   string
 	products productsState
 	cart     cartState
 	payment  paymentState
+	orders   ordersState
 }
 
 // New builds the root model around an API client.
@@ -58,6 +59,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateProducts(msg)
 		case screenCart:
 			return m.updateCart(msg)
+		case screenOrders:
+			return m.updateOrders(msg)
 		case screenPayment:
 			if msg.String() == "esc" && !m.payment.loading {
 				m.screen, m.err = screenCart, ""
@@ -73,7 +76,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 	case spinner.TickMsg:
-		if !m.loading && !m.products.loading && !m.cart.loading && !m.payment.loading {
+		if !m.loading && !m.products.loading && !m.cart.loading && !m.payment.loading && !m.orders.loading {
 			return m, nil
 		}
 		var cmd tea.Cmd
@@ -91,6 +94,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleCartLoaded(msg)
 	case payDoneMsg:
 		return m.handlePay(msg)
+	case ordersLoadedMsg:
+		return m.handleOrdersLoaded(msg)
+	case orderLoadedMsg:
+		return m.handleOrderLoaded(msg)
 	}
 
 	switch {
@@ -148,6 +155,8 @@ func (m Model) View() tea.View {
 		body = m.paymentView()
 	case screenReceipt:
 		body = m.receiptView()
+	case screenOrders:
+		body = m.ordersView()
 	}
 	v := tea.NewView(titleStyle.Render("Shell Shop") + "\n\n" + body + "\n")
 	v.AltScreen = true
@@ -162,5 +171,5 @@ func (m Model) loginView() string {
 	if m.err != "" {
 		out += "\n" + errorStyle.Render(m.err)
 	}
-	return out + "\n\n" + helpStyle.Render("enter: next  ctrl+c: quit")
+	return out + "\n\n" + helpStyle.Render("enter: next  up: previous field  ctrl+c: quit")
 }

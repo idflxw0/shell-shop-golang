@@ -327,19 +327,6 @@ func TestMenuViewHighlightsTheCursor(t *testing.T) {
 	}
 }
 
-func TestUnfinishedMenuEntriesSayTheyAreNotAvailable(t *testing.T) {
-	m, _ := update(homeModel(), key("down"))
-	m, _ = update(m, key("down")) // Orders
-	m, cmd := update(m, enter)
-	if cmd != nil || !strings.Contains(m.View().Content, "Orders is not available yet.") {
-		t.Errorf("view:\n%s", m.View().Content)
-	}
-	m, _ = update(m, key("down"))
-	if strings.Contains(m.View().Content, "not available") {
-		t.Error("the notice must disappear on the next key")
-	}
-}
-
 func TestLogoutCallsTheAPIAndReturnsToTheLoginScreen(t *testing.T) {
 	var gotAuth, gotPath string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

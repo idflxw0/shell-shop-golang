@@ -36,7 +36,7 @@ func newPaymentForm() *huh.Form {
 			huh.NewInput().Key("year").Title("Expiry year (YYYY)").Validate(isNumber("year")),
 			huh.NewInput().Key("cvc").Title("CVC").Password(true).Validate(required("CVC")),
 		),
-	).WithShowHelp(false)
+	).WithShowHelp(false).WithKeyMap(formKeyMap())
 }
 
 // payDoneMsg is the answer of the payment command.
@@ -106,7 +106,7 @@ func (m Model) paymentView() string {
 	if m.err != "" {
 		out += "\n" + errorStyle.Render(m.err)
 	}
-	return out + "\n\n" + helpStyle.Render("enter: next  esc: back to the cart  ctrl+c: quit")
+	return out + "\n\n" + helpStyle.Render("enter: next  up: previous field  esc: back to the cart  ctrl+c: quit")
 }
 
 func (m Model) receiptView() string {

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	keybind "charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 
@@ -23,13 +24,21 @@ func required(name string) func(string) error {
 	}
 }
 
+// formKeyMap lets the arrow keys move between the fields of a form, as well as enter and shift+tab.
+func formKeyMap() *huh.KeyMap {
+	km := huh.NewDefaultKeyMap()
+	km.Input.Next = keybind.NewBinding(keybind.WithKeys("enter", "tab", "down"), keybind.WithHelp("enter", "next"))
+	km.Input.Prev = keybind.NewBinding(keybind.WithKeys("shift+tab", "up"), keybind.WithHelp("up", "previous"))
+	return km
+}
+
 func newLoginForm() *huh.Form {
 	return huh.NewForm(
 		huh.NewGroup(
 			huh.NewInput().Key("email").Title("Email").Validate(required("email")),
 			huh.NewInput().Key("password").Title("Password").Password(true).Validate(required("password")),
 		),
-	).WithShowHelp(false)
+	).WithShowHelp(false).WithKeyMap(formKeyMap())
 }
 
 // loginDoneMsg is the answer of the login command.

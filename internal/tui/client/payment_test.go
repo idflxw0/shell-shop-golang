@@ -211,3 +211,81 @@ func TestReceiptQuits(t *testing.T) {
 		t.Error("q on the receipt must quit")
 	}
 }
+
+func focusedField(m Model) string {
+	return m.payment.form.GetFocusedField().GetKey()
+}
+
+func TestPaymentFormCanGoBackToThePreviousField(t *testing.T) {
+	m, _ := paymentScreen(t)
+	m = typeText(t, m, "4111111111111111")
+	m, _ = pressEnter(m)
+	m = typeText(t, m, "12")
+	m, _ = pressEnter(m)
+	if focusedField(m) != "year" {
+		t.Fatalf("after two answers the year is focused, got %q", focusedField(m))
+	}
+
+	// The form is a pointer shared by every copy of the model, so the keys are sent one after another.
+	press := func(k tea.KeyPressMsg) {
+		var cmd tea.Cmd
+		m, cmd = update(m, k)
+		m, _ = settle(m, cmd)
+		if m.screen != screenPayment || m.payment.loading {
+			t.Fatalf("%s must not leave or submit the form", k.String())
+		}
+	}
+
+	press(tea.KeyPressMsg{Code: tea.KeyUp})
+	if focusedField(m) != "month" {
+		t.Errorf("up from the year goes back to the month, got %q", focusedField(m))
+	}
+	press(tea.KeyPressMsg{Code: tea.KeyDown})
+	if focusedField(m) != "year" || m.payment.form.GetString("month") != "12" {
+		t.Errorf("down goes forward and the answer is kept: focus %q, month %q", focusedField(m), m.payment.form.GetString("month"))
+	}
+	press(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
+	if focusedField(m) != "month" {
+		t.Errorf("shift+tab also goes back, got %q", focusedField(m))
+	}
+	press(tea.KeyPressMsg{Code: tea.KeyUp})
+	if focusedField(m) != "number" || m.payment.form.GetString("number") != "4111111111111111" {
+		t.Errorf("back to the first field, its answer is kept: focus %q", focusedField(m))
+	}
+}
+
+func TestUpOnTheFirstFieldStaysThere(t *testing.T) {
+	m, _ := paymentScreen(t)
+	m, cmd := update(m, tea.KeyPressMsg{Code: tea.KeyUp})
+	m, _ = settle(m, cmd)
+	if focusedField(m) != "number" || m.screen != screenPayment {
+		t.Errorf("focus %q, screen %d", focusedField(m), m.screen)
+	}
+}
+
+func TestDownOnTheLastFieldDoesNotPay(t *testing.T) {
+	m, s := paymentScreen(t)
+	for _, answer := range []string{"4111111111111111", "12", "2028"} {
+		m = typeText(t, m, answer)
+		m, _ = pressEnter(m)
+	}
+	m = typeText(t, m, "123")
+	m, cmd := update(m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m, held := settleHolding(m, cmd)
+	if m.payment.loading || len(held) != 0 || len(s.paid) != 0 {
+		t.Error("only Enter submits the payment; the down arrow must not")
+	}
+	if focusedField(m) != "cvc" {
+		t.Errorf("focus stays on the last field, got %q", focusedField(m))
+	}
+}
+
+func TestFormsAnnounceTheKeyToGoBack(t *testing.T) {
+	m, _ := paymentScreen(t)
+	if !strings.Contains(m.View().Content, "up: previous field") {
+		t.Errorf("the payment footer must mention it:\n%s", m.View().Content)
+	}
+	if !strings.Contains(start(newModel()).View().Content, "up: previous field") {
+		t.Error("the login footer must mention it")
+	}
+}

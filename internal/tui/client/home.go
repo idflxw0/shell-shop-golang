@@ -25,7 +25,6 @@ func logoutCmd(api *apiclient.Client) tea.Cmd {
 
 // updateHome handles the keys of the home menu.
 func (m Model) updateHome(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	m.notice = ""
 	switch key.String() {
 	case "q":
 		return m, tea.Quit
@@ -49,17 +48,18 @@ func (m Model) selectMenu() (tea.Model, tea.Cmd) {
 		return m.openProducts()
 	case "Cart":
 		return m.openCart()
+	case "Orders":
+		return m.openOrders()
 	case "Log out":
 		return m, logoutCmd(m.api)
 	}
-	m.notice = menuItems[m.cursor] + " is not available yet."
 	return m, nil
 }
 
 // handleLogout goes back to the login screen. The API client has already forgotten
 // the token, even if the server could not be reached.
 func (m Model) handleLogout() (tea.Model, tea.Cmd) {
-	m.screen, m.role, m.cursor, m.notice, m.err = screenLogin, "", 0, "", ""
+	m.screen, m.role, m.cursor, m.err = screenLogin, "", 0, ""
 	m.form = newLoginForm()
 	return m, m.form.Init()
 }
@@ -73,9 +73,6 @@ func (m Model) homeView() string {
 		} else {
 			b.WriteString("  " + item + "\n")
 		}
-	}
-	if m.notice != "" {
-		b.WriteString("\n" + m.notice + "\n")
 	}
 	b.WriteString("\n" + helpStyle.Render("up/down: move  enter: select  q: quit"))
 	return b.String()
