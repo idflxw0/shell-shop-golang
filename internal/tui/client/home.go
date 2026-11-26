@@ -47,6 +47,8 @@ func (m Model) selectMenu() (tea.Model, tea.Cmd) {
 	switch menuItems[m.cursor] {
 	case "Products":
 		return m.openProducts()
+	case "Cart":
+		return m.openCart()
 	case "Log out":
 		return m, logoutCmd(m.api)
 	}

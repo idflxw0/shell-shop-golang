@@ -15,6 +15,7 @@ const (
 	screenLogin screen = iota
 	screenHome
 	screenProducts
+	screenCart
 )
 
 // Model is the root model of the client app.
@@ -29,6 +30,7 @@ type Model struct {
 	cursor   int
 	notice   string
 	products productsState
+	cart     cartState
 }
 
 // New builds the root model around an API client.
@@ -51,9 +53,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateHome(msg)
 		case screenProducts:
 			return m.updateProducts(msg)
+		case screenCart:
+			return m.updateCart(msg)
 		}
 	case spinner.TickMsg:
-		if !m.loading && !m.products.loading {
+		if !m.loading && !m.products.loading && !m.cart.loading {
 			return m, nil
 		}
 		var cmd tea.Cmd
@@ -67,6 +71,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleProductsLoaded(msg)
 	case cartAddedMsg:
 		return m.handleCartAdded(msg)
+	case cartLoadedMsg:
+		return m.handleCartLoaded(msg)
 	}
 
 	switch {
@@ -116,6 +122,8 @@ func (m Model) View() tea.View {
 		body = m.homeView()
 	case screenProducts:
 		body = m.productsView()
+	case screenCart:
+		body = m.cartView()
 	}
 	v := tea.NewView(titleStyle.Render("Shell Shop") + "\n\n" + body + "\n")
 	v.AltScreen = true
