@@ -259,3 +259,125 @@ func TestErrorText(t *testing.T) {
 func TestModelIsABubbleTeaModel(t *testing.T) {
 	var _ tea.Model = newModel()
 }
+
+func homeModel() Model {
+	m := newModel()
+	m.screen, m.role = screenHome, "client"
+	return m
+}
+
+func key(s string) tea.KeyPressMsg {
+	switch s {
+	case "up":
+		return tea.KeyPressMsg{Code: tea.KeyUp}
+	case "down":
+		return tea.KeyPressMsg{Code: tea.KeyDown}
+	case "enter":
+		return enter
+	}
+	return tea.KeyPressMsg{Code: rune(s[0]), Text: s}
+}
+
+func TestMenuCursorMovesAndStaysInBounds(t *testing.T) {
+	m := homeModel()
+	m, _ = update(m, key("up"))
+	if m.cursor != 0 {
+		t.Errorf("up on the first item must stay: %d", m.cursor)
+	}
+	for _, k := range []string{"down", "j", "down"} {
+		m, _ = update(m, key(k))
+	}
+	if m.cursor != 3 {
+		t.Errorf("three downs: cursor %d, want 3", m.cursor)
+	}
+	m, _ = update(m, key("down"))
+	if m.cursor != len(menuItems)-1 {
+		t.Errorf("down on the last item must stay: %d", m.cursor)
+	}
+	m, _ = update(m, key("k"))
+	if m.cursor != 2 {
+		t.Errorf("k moves up: %d", m.cursor)
+	}
+}
+
+func TestMenuViewHighlightsTheCursor(t *testing.T) {
+	m, _ := update(homeModel(), key("down"))
+	view := m.View().Content
+	for _, item := range menuItems {
+		if !strings.Contains(view, item) {
+			t.Errorf("the menu must list %q:\n%s", item, view)
+		}
+	}
+	if !strings.Contains(view, "> Cart") || strings.Contains(view, "> Products") {
+		t.Errorf("only the second item is selected:\n%s", view)
+	}
+	if !strings.Contains(view, "logged in as client") {
+		t.Error("the role must be shown")
+	}
+}
+
+func TestUnfinishedMenuEntriesSayTheyAreNotAvailable(t *testing.T) {
+	m, cmd := update(homeModel(), enter)
+	if cmd != nil || !strings.Contains(m.View().Content, "Products is not available yet.") {
+		t.Errorf("view:\n%s", m.View().Content)
+	}
+	m, _ = update(m, key("down"))
+	if strings.Contains(m.View().Content, "not available") {
+		t.Error("the notice must disappear on the next key")
+	}
+}
+
+func TestLogoutCallsTheAPIAndReturnsToTheLoginScreen(t *testing.T) {
+	var gotAuth, gotPath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth, gotPath = r.Header.Get("Authorization"), r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	api := apiclient.New(server.URL)
+	api.SetToken("tok")
+
+	m := New(api)
+	m.screen, m.role, m.cursor = screenHome, "client", 3
+	m, cmd := update(m, enter)
+	if cmd == nil {
+		t.Fatal("selecting Log out must start a command")
+	}
+	msg := cmd()
+	if gotPath != "/auth/logout" || gotAuth != "Bearer tok" {
+		t.Errorf("request: %s %q", gotPath, gotAuth)
+	}
+	if _, ok := msg.(logoutDoneMsg); !ok {
+		t.Fatalf("got %T", msg)
+	}
+
+	m, cmd = update(m, msg)
+	m, _ = settle(m, cmd)
+	if m.screen != screenLogin || m.role != "" || m.cursor != 0 {
+		t.Errorf("after logout: screen %d, role %q, cursor %d", m.screen, m.role, m.cursor)
+	}
+	if api.Token() != "" {
+		t.Error("the API client must have forgotten the token")
+	}
+	if !strings.Contains(m.View().Content, "Email") {
+		t.Errorf("a fresh login form must be shown:\n%s", m.View().Content)
+	}
+}
+
+func TestLogoutStillLeavesWhenTheServerIsUnreachable(t *testing.T) {
+	api := apiclient.New("http://127.0.0.1:1")
+	api.SetToken("tok")
+	m := New(api)
+	m.screen, m.cursor = screenHome, 3
+
+	_, cmd := update(m, enter)
+	msg := cmd()
+	done, ok := msg.(logoutDoneMsg)
+	if !ok || done.err == nil {
+		t.Fatalf("got %+v", msg)
+	}
+	m, _ = update(m, msg)
+	if m.screen != screenLogin || api.Token() != "" {
+		t.Errorf("the user must be logged out locally anyway: screen %d, token %q", m.screen, api.Token())
+	}
+}

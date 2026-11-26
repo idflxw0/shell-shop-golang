@@ -25,6 +25,8 @@ type Model struct {
 	loading bool
 	err     string
 	role    string
+	cursor  int
+	notice  string
 }
 
 // New builds the root model around an API client.
@@ -42,8 +44,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
-		if m.screen == screenHome && msg.String() == "q" {
-			return m, tea.Quit
+		if m.screen == screenHome {
+			return m.updateHome(msg)
 		}
 	case spinner.TickMsg:
 		if !m.loading {
@@ -54,6 +56,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	case loginDoneMsg:
 		return m.handleLogin(msg)
+	case logoutDoneMsg:
+		return m.handleLogout()
 	}
 
 	if m.screen == screenLogin && !m.loading {
@@ -95,7 +99,7 @@ func (m Model) View() tea.View {
 	case screenLogin:
 		body = m.loginView()
 	case screenHome:
-		body = "You are logged in as " + m.role + ".\n\n" + helpStyle.Render("q: quit")
+		body = m.homeView()
 	}
 	v := tea.NewView(titleStyle.Render("Shell Shop") + "\n\n" + body + "\n")
 	v.AltScreen = true
