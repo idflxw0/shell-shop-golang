@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/idflxw0/shell-shop-golang/internal/apiclient"
+	"github.com/idflxw0/shell-shop-golang/internal/tui/ui"
 )
 
 const visibleOrders = 10
@@ -94,7 +95,7 @@ func (m Model) updateOrders(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 func (m Model) handleOrdersLoaded(msg ordersLoadedMsg) (tea.Model, tea.Cmd) {
 	m.orders.loading = false
 	if msg.err != nil {
-		m.err = errorText(msg.err)
+		m.err = ui.ErrorText(msg.err)
 		return m, nil
 	}
 	m.orders.items, m.orders.cursor = msg.items, 0
@@ -104,7 +105,7 @@ func (m Model) handleOrdersLoaded(msg ordersLoadedMsg) (tea.Model, tea.Cmd) {
 func (m Model) handleOrderLoaded(msg orderLoadedMsg) (tea.Model, tea.Cmd) {
 	m.orders.loading = false
 	if msg.err != nil {
-		m.err = errorText(msg.err)
+		m.err = ui.ErrorText(msg.err)
 		return m, nil
 	}
 	m.orders.detail = &msg.order
@@ -116,22 +117,22 @@ func (m Model) ordersView() string {
 	var b strings.Builder
 
 	if o.detail != nil {
-		return renderOrder(*o.detail) + "\n" + helpStyle.Render("esc: back to the list")
+		return renderOrder(*o.detail) + "\n" + ui.HelpStyle.Render("esc: back to the list")
 	}
 
-	b.WriteString(titleStyle.Render("Orders") + "\n\n")
+	b.WriteString(ui.TitleStyle.Render("Orders") + "\n\n")
 	switch {
 	case o.loading && len(o.items) == 0:
 		b.WriteString(m.spinner.View() + " Loading...\n")
 	case len(o.items) == 0:
 		b.WriteString("You have no orders yet.\n")
 	default:
-		start, end := window(o.cursor, len(o.items), visibleOrders)
+		start, end := ui.Window(o.cursor, len(o.items), visibleOrders)
 		for i := start; i < end; i++ {
 			it := o.items[i]
-			line := fmt.Sprintf("%-12s %-22s %12s  %s", it.BusinessID, it.Status, euros(it.TotalTTCCents), it.CreatedAt.Local().Format(timeLayout))
+			line := fmt.Sprintf("%-12s %-22s %12s  %s", it.BusinessID, it.Status, ui.Euros(it.TotalTTCCents), it.CreatedAt.Local().Format(timeLayout))
 			if i == o.cursor {
-				b.WriteString(selectedStyle.Render("> "+line) + "\n")
+				b.WriteString(ui.SelectedStyle.Render("> "+line) + "\n")
 			} else {
 				b.WriteString("  " + line + "\n")
 			}
@@ -141,7 +142,7 @@ func (m Model) ordersView() string {
 		}
 	}
 	if m.err != "" {
-		b.WriteString("\n" + errorStyle.Render(m.err) + "\n")
+		b.WriteString("\n" + ui.ErrorStyle.Render(m.err) + "\n")
 	}
-	return b.String() + "\n" + helpStyle.Render("up/down: move  enter: details  esc: back")
+	return b.String() + "\n" + ui.HelpStyle.Render("up/down: move  enter: details  esc: back")
 }

@@ -10,6 +10,7 @@ import (
 	"charm.land/huh/v2"
 
 	"github.com/idflxw0/shell-shop-golang/internal/apiclient"
+	"github.com/idflxw0/shell-shop-golang/internal/tui/ui"
 )
 
 // paymentState is the state of the payment screen and of the receipt that follows it.
@@ -31,12 +32,12 @@ func isNumber(name string) func(string) error {
 func newPaymentForm() *huh.Form {
 	return huh.NewForm(
 		huh.NewGroup(
-			huh.NewInput().Key("number").Title("Card number").Validate(required("card number")),
+			huh.NewInput().Key("number").Title("Card number").Validate(ui.Required("card number")),
 			huh.NewInput().Key("month").Title("Expiry month (MM)").Validate(isNumber("month")),
 			huh.NewInput().Key("year").Title("Expiry year (YYYY)").Validate(isNumber("year")),
-			huh.NewInput().Key("cvc").Title("CVC").Password(true).Validate(required("CVC")),
+			huh.NewInput().Key("cvc").Title("CVC").Password(true).Validate(ui.Required("CVC")),
 		),
-	).WithShowHelp(false).WithKeyMap(formKeyMap())
+	).WithShowHelp(false).WithKeyMap(ui.FormKeyMap())
 }
 
 // payDoneMsg is the answer of the payment command.
@@ -86,7 +87,7 @@ func (m Model) updatePayment(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m Model) handlePay(msg payDoneMsg) (tea.Model, tea.Cmd) {
 	m.payment.loading = false
 	if msg.err != nil {
-		m.err = errorText(msg.err)
+		m.err = ui.ErrorText(msg.err)
 		m.payment.form = newPaymentForm()
 		return m, m.payment.form.Init()
 	}
@@ -97,19 +98,19 @@ func (m Model) handlePay(msg payDoneMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) paymentView() string {
-	out := titleStyle.Render("Payment") + "\n\n" +
-		"Total to pay: " + euros(m.cart.cart.TotalTTCCents) + "\n\n"
+	out := ui.TitleStyle.Render("Payment") + "\n\n" +
+		"Total to pay: " + ui.Euros(m.cart.cart.TotalTTCCents) + "\n\n"
 	if m.payment.loading {
 		return out + m.spinner.View() + " Paying..."
 	}
 	out += m.payment.form.View()
 	if m.err != "" {
-		out += "\n" + errorStyle.Render(m.err)
+		out += "\n" + ui.ErrorStyle.Render(m.err)
 	}
-	return out + "\n\n" + helpStyle.Render("enter: next  up: previous field  esc: back to the cart  ctrl+c: quit")
+	return out + "\n\n" + ui.HelpStyle.Render("enter: next  up: previous field  esc: back to the cart  ctrl+c: quit")
 }
 
 func (m Model) receiptView() string {
-	return titleStyle.Render("Payment accepted") + "\n\n" + renderOrder(m.payment.order) +
-		"\n" + helpStyle.Render("enter: back to the menu  q: quit")
+	return ui.TitleStyle.Render("Payment accepted") + "\n\n" + renderOrder(m.payment.order) +
+		"\n" + ui.HelpStyle.Render("enter: back to the menu  q: quit")
 }

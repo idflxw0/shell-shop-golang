@@ -7,6 +7,7 @@ import (
 	"charm.land/huh/v2"
 
 	"github.com/idflxw0/shell-shop-golang/internal/apiclient"
+	"github.com/idflxw0/shell-shop-golang/internal/tui/ui"
 )
 
 type screen int
@@ -153,7 +154,7 @@ func (m Model) updateLogin(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m Model) handleLogin(msg loginDoneMsg) (tea.Model, tea.Cmd) {
 	m.loading = false
 	if msg.err != nil {
-		m.err = errorText(msg.err)
+		m.err = ui.ErrorText(msg.err)
 		m.form = newLoginForm()
 		return m, m.form.Init()
 	}
@@ -183,7 +184,7 @@ func (m Model) View() tea.View {
 	case screenOrders:
 		body = m.ordersView()
 	}
-	v := tea.NewView(titleStyle.Render("Shell Shop") + "\n\n" + body + "\n")
+	v := tea.NewView(ui.TitleStyle.Render("Shell Shop") + "\n\n" + body + "\n")
 	v.AltScreen = true
 	return v
 }
@@ -194,11 +195,11 @@ func (m Model) loginView() string {
 	}
 	out := ""
 	if m.notice != "" {
-		out += successStyle.Render(m.notice) + "\n\n"
+		out += ui.SuccessStyle.Render(m.notice) + "\n\n"
 	}
 	out += m.form.View()
 	if m.err != "" {
-		out += "\n" + errorStyle.Render(m.err)
+		out += "\n" + ui.ErrorStyle.Render(m.err)
 	}
-	return out + "\n\n" + helpStyle.Render("enter: next  up: previous field  esc: back  ctrl+c: quit")
+	return out + "\n\n" + ui.HelpStyle.Render("enter: next  up: previous field  esc: back  ctrl+c: quit")
 }
