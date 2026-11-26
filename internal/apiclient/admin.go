@@ -81,6 +81,21 @@ func (c *Client) AdminCreateProduct(ctx context.Context, p NewProduct) (Product,
 	return created, nil
 }
 
+// AdminListOrders returns the orders of everybody, newest first, or only those of userID when it is not nil.
+func (c *Client) AdminListOrders(ctx context.Context, userID *int64) ([]OrderSummary, error) {
+	path := "/admin/orders"
+	if userID != nil {
+		path += "?user_id=" + strconv.FormatInt(*userID, 10)
+	}
+	var res struct {
+		Orders []OrderSummary `json:"orders"`
+	}
+	if err := c.do(ctx, "GET", path, nil, &res); err != nil {
+		return nil, err
+	}
+	return res.Orders, nil
+}
+
 // AdminChangeOrderStatus moves an order to a new status. A reason is required to cancel.
 func (c *Client) AdminChangeOrderStatus(ctx context.Context, businessID, status, reason string) (Order, error) {
 	body := struct {

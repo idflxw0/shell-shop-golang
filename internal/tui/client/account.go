@@ -9,6 +9,7 @@ import (
 	"charm.land/huh/v2"
 
 	"github.com/idflxw0/shell-shop-golang/internal/apiclient"
+	"github.com/idflxw0/shell-shop-golang/internal/tui/ui"
 )
 
 type accountKind int
@@ -69,18 +70,18 @@ func newAccountForm(kind accountKind, prefill map[string]string) (*huh.Form, map
 		return &v
 	}
 	text := func(key, title string) *huh.Input {
-		return huh.NewInput().Key(key).Title(title).Value(bind(key)).Validate(required(strings.ToLower(title)))
+		return huh.NewInput().Key(key).Title(title).Value(bind(key)).Validate(ui.Required(strings.ToLower(title)))
 	}
 	email := func() *huh.Input {
 		return huh.NewInput().Key("email").Title("Email").Value(bind("email")).Validate(func(s string) error {
-			if err := required("email")(s); err != nil {
+			if err := ui.Required("email")(s); err != nil {
 				return err
 			}
 			return validEmail(s)
 		})
 	}
 	code := func(title string) *huh.Input {
-		return huh.NewInput().Key("code").Title(title).Value(bind("code")).Validate(required("code"))
+		return huh.NewInput().Key("code").Title(title).Value(bind("code")).Validate(ui.Required("code"))
 	}
 	passwords := func(title string) []huh.Field {
 		password := bind("password")
@@ -108,7 +109,7 @@ func newAccountForm(kind accountKind, prefill map[string]string) (*huh.Form, map
 		fields = append(fields, email(), code("Reset code"))
 		fields = append(fields, passwords("New password")...)
 	}
-	return huh.NewForm(huh.NewGroup(fields...)).WithShowHelp(false).WithKeyMap(formKeyMap()), values
+	return huh.NewForm(huh.NewGroup(fields...)).WithShowHelp(false).WithKeyMap(ui.FormKeyMap()), values
 }
 
 // answer returns what is typed in a field of the open form.
@@ -222,7 +223,7 @@ func (m Model) updateAccount(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m Model) handleAccountDone(msg accountDoneMsg) (tea.Model, tea.Cmd) {
 	m.account.loading = false
 	if msg.err != nil {
-		m.err = errorText(msg.err)
+		m.err = ui.ErrorText(msg.err)
 		m.account.form, m.account.values = newAccountForm(m.account.kind, m.account.prefill)
 		return m, m.account.form.Init()
 	}
@@ -243,7 +244,7 @@ func (m Model) handleAccountDone(msg accountDoneMsg) (tea.Model, tea.Cmd) {
 
 func (m Model) handleResendDone(msg resendDoneMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
-		m.err = errorText(msg.err)
+		m.err = ui.ErrorText(msg.err)
 		return m, nil
 	}
 	m.notice = "A new code was sent, if this account exists and is not confirmed yet."
@@ -252,20 +253,20 @@ func (m Model) handleResendDone(msg resendDoneMsg) (tea.Model, tea.Cmd) {
 
 func (m Model) accountView() string {
 	a := m.account
-	out := titleStyle.Render(a.kind.title()) + "\n\n"
+	out := ui.TitleStyle.Render(a.kind.title()) + "\n\n"
 	if m.notice != "" {
-		out += successStyle.Render(m.notice) + "\n\n"
+		out += ui.SuccessStyle.Render(m.notice) + "\n\n"
 	}
 	if a.loading {
 		return out + m.spinner.View() + " Please wait..."
 	}
 	out += a.form.View()
 	if m.err != "" {
-		out += "\n" + errorStyle.Render(m.err)
+		out += "\n" + ui.ErrorStyle.Render(m.err)
 	}
 	hint := "enter: next  up: previous field  esc: back"
 	if a.kind == kindConfirm {
 		hint += "  ctrl+r: resend the code"
 	}
-	return out + "\n\n" + helpStyle.Render(hint)
+	return out + "\n\n" + ui.HelpStyle.Render(hint)
 }

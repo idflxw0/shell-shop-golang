@@ -192,3 +192,38 @@ func TestAdminCallsReportServerErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestAdminListOrders(t *testing.T) {
+	var gotPath, gotQuery, gotMethod string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath, gotQuery = r.Method, r.URL.Path, r.URL.RawQuery
+		w.Write([]byte(`{"orders":[{"business_id":"CMD-GQJ3H7","user_id":7,"status":"payé","total_ttc_cents":21200,"created_at":"2026-11-23T17:42:47Z"}]}`))
+	}))
+	defer server.Close()
+	c := New(server.URL)
+
+	orders, err := c.AdminListOrders(context.Background(), nil)
+	if err != nil || len(orders) != 1 {
+		t.Fatalf("got %+v, %v", orders, err)
+	}
+	if o := orders[0]; o.BusinessID != "CMD-GQJ3H7" || o.UserID != 7 || o.Status != StatusPaid || o.TotalTTCCents != 21200 {
+		t.Errorf("order: %+v", o)
+	}
+	if gotMethod != "GET" || gotPath != "/admin/orders" || gotQuery != "" {
+		t.Errorf("without a filter: %s %s ?%s", gotMethod, gotPath, gotQuery)
+	}
+
+	id := int64(7)
+	if _, err := c.AdminListOrders(context.Background(), &id); err != nil || gotQuery != "user_id=7" {
+		t.Errorf("with a filter: query %q, %v", gotQuery, err)
+	}
+}
+
+func TestAdminListOrdersReportsServerErrors(t *testing.T) {
+	server, _ := cartServer(t, http.StatusForbidden, `{"error":"forbidden"}`)
+	_, err := New(server.URL).AdminListOrders(context.Background(), nil)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusForbidden {
+		t.Errorf("got %v", err)
+	}
+}

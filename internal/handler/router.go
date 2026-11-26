@@ -49,6 +49,7 @@ func NewRouter(auth *AuthHandler, catalog *CatalogHandler, cart *CartHandler, or
 	mux.Handle("GET /orders", authed(orders.List))
 	mux.Handle("GET /orders/{business_id}", authed(orders.Get))
 	mux.Handle("PATCH /admin/orders/{business_id}/status", admin(orders.ChangeStatus))
+	mux.Handle("GET /admin/orders", admin(orders.ListAll))
 	mux.Handle("POST /admin/orders", admin(orders.CreateOrder))
 
 	// User management.
