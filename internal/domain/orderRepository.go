@@ -15,6 +15,10 @@ type OrderRepository interface {
 	// ListForUser returns the orders of a user, newest first, without lines or history.
 	ListForUser(ctx context.Context, userID int64) ([]Order, error)
 
+	// ListAll returns the orders of everybody, newest first, without lines or history.
+	// With a user id, only the orders of that user.
+	ListAll(ctx context.Context, userID *int64) ([]Order, error)
+
 	// UpdateStatus moves an order from one status to another and records the change in its history.
 	// The change is validated with ValidateStatusChange. It returns ErrNotFound if the order does not exist,
 	// and ErrConflict if its status is no longer 'from' (someone else changed it first).

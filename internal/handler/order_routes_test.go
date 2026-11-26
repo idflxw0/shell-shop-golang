@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -15,8 +16,18 @@ import (
 type fakeOrderAdmin struct {
 	order domain.Order
 	err   error
+	list  []domain.Order
 	calls []string
 	input service.AdminOrderInput
+}
+
+func (f *fakeOrderAdmin) List(ctx context.Context, userID *int64) ([]domain.Order, error) {
+	if userID == nil {
+		f.calls = append(f.calls, "list:all")
+	} else {
+		f.calls = append(f.calls, fmt.Sprintf("list:user%d", *userID))
+	}
+	return f.list, f.err
 }
 
 func (f *fakeOrderAdmin) Get(ctx context.Context, bid string) (domain.Order, error) {
@@ -45,6 +56,7 @@ func TestOrderRoutesRequireAuthentication(t *testing.T) {
 	for _, rt := range []struct{ method, path, body string }{
 		{"GET", "/orders", ""},
 		{"GET", "/orders/CMD-1F2S8B", ""},
+		{"GET", "/admin/orders", ""},
 		{"PATCH", "/admin/orders/CMD-1F2S8B/status", `{"status":"livré"}`},
 		{"POST", "/admin/orders", `{"user_id":1}`},
 	} {
@@ -79,6 +91,57 @@ func TestListOrders(t *testing.T) {
 	if strings.TrimSpace(rec.Body.String()) != `{"orders":[]}` {
 		t.Errorf("no orders must give an empty list, got %s", rec.Body.String())
 	}
+}
+
+func TestAdminListOrders(t *testing.T) {
+	t.Run("all orders, with the owner of each", func(t *testing.T) {
+		orders, admin := &fakeOrders{}, &fakeOrderAdmin{list: []domain.Order{paidOrder()}}
+		rec := orderApp(asAdmin, orders, admin).do(t, "GET", "/admin/orders", "", "tok")
+		if rec.Code != http.StatusOK || len(admin.calls) != 1 || admin.calls[0] != "list:all" || len(orders.calls) != 0 {
+			t.Fatalf("got %d, calls %v", rec.Code, admin.calls)
+		}
+		var got struct {
+			Orders []map[string]any `json:"orders"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || len(got.Orders) != 1 {
+			t.Fatalf("body: %s (%v)", rec.Body.String(), err)
+		}
+		if got.Orders[0]["business_id"] != "CMD-1F2S8B" || got.Orders[0]["user_id"] != float64(1) {
+			t.Errorf("summary: %v", got.Orders[0])
+		}
+	})
+	t.Run("filtered by user", func(t *testing.T) {
+		admin := &fakeOrderAdmin{}
+		rec := orderApp(asAdmin, &fakeOrders{}, admin).do(t, "GET", "/admin/orders?user_id=7", "", "tok")
+		if rec.Code != http.StatusOK || admin.calls[0] != "list:user7" {
+			t.Errorf("got %d, calls %v", rec.Code, admin.calls)
+		}
+		if !strings.Contains(rec.Body.String(), `"orders":[]`) {
+			t.Errorf("an empty list is [] and not null: %s", rec.Body.String())
+		}
+	})
+	t.Run("a bad user_id is a 400", func(t *testing.T) {
+		for _, bad := range []string{"abc", "0", "-3", "1.5"} {
+			admin := &fakeOrderAdmin{}
+			rec := orderApp(asAdmin, &fakeOrders{}, admin).do(t, "GET", "/admin/orders?user_id="+bad, "", "tok")
+			if rec.Code != http.StatusBadRequest || len(admin.calls) != 0 {
+				t.Errorf("user_id=%s: got %d, calls %v", bad, rec.Code, admin.calls)
+			}
+		}
+	})
+	t.Run("a client is refused", func(t *testing.T) {
+		admin := &fakeOrderAdmin{}
+		rec := orderApp(asClient, &fakeOrders{}, admin).do(t, "GET", "/admin/orders", "", "tok")
+		if rec.Code != http.StatusForbidden || len(admin.calls) != 0 {
+			t.Errorf("got %d, calls %v", rec.Code, admin.calls)
+		}
+	})
+	t.Run("a failure is reported", func(t *testing.T) {
+		rec := orderApp(asAdmin, &fakeOrders{}, &fakeOrderAdmin{err: errors.New("db down")}).do(t, "GET", "/admin/orders", "", "tok")
+		if rec.Code != http.StatusInternalServerError {
+			t.Errorf("got %d, want 500", rec.Code)
+		}
+	})
 }
 
 func TestGetOrderUsesTheRightServiceForTheRole(t *testing.T) {
