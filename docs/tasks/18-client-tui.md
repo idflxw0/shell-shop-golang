@@ -1,6 +1,6 @@
 # Task 18 — Client TUI
 
-**Priority:** 18 · **Owner:** Dev A · **Block:** 5 · **Status:** in progress (login, menu, logout and products done; cart, payment, orders, register/confirm and forgot/reset to do)
+**Priority:** 18 · **Owner:** Dev A · **Block:** 5 · **Status:** in progress (login, menu, logout, products and cart done; payment, orders, register/confirm and forgot/reset to do)
 **Blocked by:** [Task 17](17-api-client-package.md), [Task 12](12-cart-endpoints.md), [Task 15](15-order-endpoints-client-and-admin.md)
 
 ## Goal
@@ -13,7 +13,7 @@ The full client experience in `cmd/client`, using bubbletea + bubbles + huh + li
 - [x] `internal/tui/client`: root bubbletea model with a screen stack / state enum — `Model` with a `screen` enum (`screenLogin`, `screenHome` so far), the `apiclient.Client`, a `huh.Form`, a spinner and an error banner ✅ 2026-11-26
 - [ ] Auth screens (huh forms): register, confirm (enter code), login, forgot/reset
 - [x] Product search: input + results list/table (bubbles), select → detail — `products.go`: opens with the whole catalog, `/` (or tab) gives the keyboard to a bubbles `textinput`, Enter runs `SearchProducts`, up/down or k/j move through a windowed list (10 rows), the selected product's `PDT-` id and description are shown under the list, `a` adds one unit to the cart (`AddCartItem` with the internal `id`) and shows the cart count and total, Esc goes back. Money is formatted only in the view (`format.go`: `euros`, `truncate`, `window`) ✅ 2026-11-26
-- [ ] Cart screen: list lines, change qty, remove, show `total_ttc_cents` formatted `€`
+- [x] Cart screen: list lines, change qty, remove, show `total_ttc_cents` formatted `€` — `cart.go`: opens with `GetCart`; up/down or k/j choose a line, `+`/`-` change the quantity (`-` stops at 1, `+` at 99), `d` removes the line, `p` pays (not built yet: shows a notice), Esc goes back; every command returns the updated cart, which replaces the displayed one (the totals always come from the server); keys are ignored while a request runs; the cursor is clamped after a removal ✅ 2026-11-26
 - [ ] Payment: huh form (card number, MM, YYYY, CVC) → on success show the new order
 - [ ] Order history: list (bubbles) + detail view with items + status + history
 - [ ] lipgloss styling: consistent palette, header/footer, key hints; spinner during API calls; visible error banners — started: `styles.go` (palette, title, help and error styles), spinner and error banner on the login screen
@@ -39,3 +39,4 @@ The full client experience in `cmd/client`, using bubbletea + bubbles + huh + li
 - A `productsState` struct holds the screen's state (input, items, cursor, typing, loading, notice) so `Model` does not grow field by field; while the search box has the keyboard, letters such as `a`, `q`, `j` are typed, not commands.
 - The spinner is shared: its tick is kept alive while either `m.loading` or `m.products.loading` is true.
 - Checked in tmux: catalog list, selection and description, search for "hoodie", add to cart (the row appears in `cart_items`), a search with no match, Esc back to the menu.
+- Cart screen checked in tmux: lines and total after adding from the Products screen, `+`, removing a line, emptying the cart, `p` on an empty cart.

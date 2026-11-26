@@ -130,7 +130,7 @@ func TestAnEmptyCartSaysSo(t *testing.T) {
 		t.Errorf("view:\n%s", view)
 	}
 	m, _ = update(m, key("p"))
-	if !strings.Contains(m.View().Content, "Your cart is empty.") {
+	if !strings.Contains(m.View().Content, "Add a product before paying.") {
 		t.Error("paying an empty cart is explained")
 	}
 }

@@ -94,7 +94,7 @@ func (m Model) updateCart(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 	case "p":
 		if len(items) == 0 {
-			c.notice = "Your cart is empty."
+			c.notice = "Add a product before paying."
 		} else {
 			c.notice = "Payment is not available yet."
 		}
