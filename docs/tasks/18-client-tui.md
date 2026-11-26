@@ -1,6 +1,6 @@
 # Task 18 — Client TUI
 
-**Priority:** 18 · **Owner:** Dev A · **Block:** 5 · **Status:** in progress (login, menu, logout, products and cart done; payment, orders, register/confirm and forgot/reset to do)
+**Priority:** 18 · **Owner:** Dev A · **Block:** 5 · **Status:** in progress (login, menu, logout, products, cart and payment done; orders, register/confirm and forgot/reset to do)
 **Blocked by:** [Task 17](17-api-client-package.md), [Task 12](12-cart-endpoints.md), [Task 15](15-order-endpoints-client-and-admin.md)
 
 ## Goal
@@ -14,7 +14,7 @@ The full client experience in `cmd/client`, using bubbletea + bubbles + huh + li
 - [ ] Auth screens (huh forms): register, confirm (enter code), login, forgot/reset
 - [x] Product search: input + results list/table (bubbles), select → detail — `products.go`: opens with the whole catalog, `/` (or tab) gives the keyboard to a bubbles `textinput`, Enter runs `SearchProducts`, up/down or k/j move through a windowed list (10 rows), the selected product's `PDT-` id and description are shown under the list, `a` adds one unit to the cart (`AddCartItem` with the internal `id`) and shows the cart count and total, Esc goes back. Money is formatted only in the view (`format.go`: `euros`, `truncate`, `window`) ✅ 2026-11-26
 - [x] Cart screen: list lines, change qty, remove, show `total_ttc_cents` formatted `€` — `cart.go`: opens with `GetCart`; up/down or k/j choose a line, `+`/`-` change the quantity (`-` stops at 1, `+` at 99), `d` removes the line, `p` pays (not built yet: shows a notice), Esc goes back; every command returns the updated cart, which replaces the displayed one (the totals always come from the server); keys are ignored while a request runs; the cursor is clamped after a removal ✅ 2026-11-26
-- [ ] Payment: huh form (card number, MM, YYYY, CVC) → on success show the new order
+- [x] Payment: huh form (card number, MM, YYYY, CVC) → on success show the new order — `payment.go`: `p` in a non-empty cart opens a huh form (card number, month, year, CVC hidden) with the total above; month and year must be numbers; Enter on the last field calls `apiclient.Pay` in a command; success shows the receipt (`screenReceipt`, `renderOrder` in `orders_view.go`, reused later by the Orders screen), failure shows the server's message in the banner with a fresh empty form and the cart kept; Esc returns to the cart. **The card details leave the model at once** (the form is replaced as soon as it completes, the values travel only inside the command) and a test checks they are neither on screen nor in the state ✅ 2026-11-26
 - [ ] Order history: list (bubbles) + detail view with items + status + history
 - [ ] lipgloss styling: consistent palette, header/footer, key hints; spinner during API calls; visible error banners — started: `styles.go` (palette, title, help and error styles), spinner and error banner on the login screen
 - [x] `cmd/client/main.go`: `flag` for `-api` base URL (default `http://localhost:8080`), run the program — `-api` flag, default `http://localhost:8080` ✅ 2026-11-26
@@ -40,3 +40,5 @@ The full client experience in `cmd/client`, using bubbletea + bubbles + huh + li
 - The spinner is shared: its tick is kept alive while either `m.loading` or `m.products.loading` is true.
 - Checked in tmux: catalog list, selection and description, search for "hoodie", add to cart (the row appears in `cart_items`), a search with no match, Esc back to the menu.
 - Cart screen checked in tmux: lines and total after adding from the Products screen, `+`, removing a line, emptying the cart, `p` on an empty cart.
+- Payment checked in tmux: the form with the total, an expired card (banner, empty form), a valid card (receipt with the `CMD-` id, `payé`, basket id, lines, total, history). The order was `payé` in the database.
+- Test helper `settleHolding` holds back the login and payment answers so a test can inspect the model while the request is in progress.

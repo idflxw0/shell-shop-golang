@@ -24,14 +24,25 @@ func newModel() Model {
 // Timers (spinner, cursor blink) are dropped. The answer of the login command is not delivered
 // but returned, so a test can look at the model while the login is still in progress.
 func settle(m Model, cmd tea.Cmd) (Model, *loginDoneMsg) {
-	var done *loginDoneMsg
+	m, held := settleHolding(m, cmd)
+	for _, msg := range held {
+		if d, ok := msg.(loginDoneMsg); ok {
+			return m, &d
+		}
+	}
+	return m, nil
+}
+
+// settleHolding is settle, but it returns every held-back answer (login and payment) instead of delivering it.
+func settleHolding(m Model, cmd tea.Cmd) (Model, []tea.Msg) {
+	var held []tea.Msg
 	pending := []tea.Cmd{cmd}
 	for round := 0; round < 5 && len(pending) > 0; round++ {
 		var next []tea.Cmd
 		for _, msg := range runAll(pending...) {
-			switch msg := msg.(type) {
-			case loginDoneMsg:
-				done = &msg
+			switch msg.(type) {
+			case loginDoneMsg, payDoneMsg:
+				held = append(held, msg)
 				continue
 			case spinner.TickMsg:
 				continue
@@ -44,7 +55,7 @@ func settle(m Model, cmd tea.Cmd) (Model, *loginDoneMsg) {
 		}
 		pending = next
 	}
-	return m, done
+	return m, held
 }
 
 // start does what the program does at startup: run Init and deliver its messages.

@@ -232,14 +232,6 @@ func TestCartErrorsAreShownInABanner(t *testing.T) {
 	}
 }
 
-func TestPayIsNotAvailableYet(t *testing.T) {
-	m, _ := openedCart(t, twoLines...)
-	m, _ = update(m, key("p"))
-	if !strings.Contains(m.View().Content, "Payment is not available yet.") {
-		t.Errorf("view:\n%s", m.View().Content)
-	}
-}
-
 func TestEscLeavesTheCartEvenWhileLoading(t *testing.T) {
 	api, _ := newCartShop(t, twoLines...)
 	m := New(api)
