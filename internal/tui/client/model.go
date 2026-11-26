@@ -14,24 +14,26 @@ type screen int
 const (
 	screenLogin screen = iota
 	screenHome
+	screenProducts
 )
 
 // Model is the root model of the client app.
 type Model struct {
-	api     *apiclient.Client
-	screen  screen
-	form    *huh.Form
-	spinner spinner.Model
-	loading bool
-	err     string
-	role    string
-	cursor  int
-	notice  string
+	api      *apiclient.Client
+	screen   screen
+	form     *huh.Form
+	spinner  spinner.Model
+	loading  bool
+	err      string
+	role     string
+	cursor   int
+	notice   string
+	products productsState
 }
 
 // New builds the root model around an API client.
 func New(api *apiclient.Client) Model {
-	return Model{api: api, form: newLoginForm(), spinner: spinner.New()}
+	return Model{api: api, form: newLoginForm(), spinner: spinner.New(), products: newProductsState()}
 }
 
 func (m Model) Init() tea.Cmd {
@@ -44,11 +46,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
-		if m.screen == screenHome {
+		switch m.screen {
+		case screenHome:
 			return m.updateHome(msg)
+		case screenProducts:
+			return m.updateProducts(msg)
 		}
 	case spinner.TickMsg:
-		if !m.loading {
+		if !m.loading && !m.products.loading {
 			return m, nil
 		}
 		var cmd tea.Cmd
@@ -58,10 +63,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleLogin(msg)
 	case logoutDoneMsg:
 		return m.handleLogout()
+	case productsLoadedMsg:
+		return m.handleProductsLoaded(msg)
+	case cartAddedMsg:
+		return m.handleCartAdded(msg)
 	}
 
-	if m.screen == screenLogin && !m.loading {
+	switch {
+	case m.screen == screenLogin && !m.loading:
 		return m.updateLogin(msg)
+	case m.screen == screenProducts && m.products.typing:
+		var cmd tea.Cmd
+		m.products.input, cmd = m.products.input.Update(msg)
+		return m, cmd
 	}
 	return m, nil
 }
@@ -100,6 +114,8 @@ func (m Model) View() tea.View {
 		body = m.loginView()
 	case screenHome:
 		body = m.homeView()
+	case screenProducts:
+		body = m.productsView()
 	}
 	v := tea.NewView(titleStyle.Render("Shell Shop") + "\n\n" + body + "\n")
 	v.AltScreen = true

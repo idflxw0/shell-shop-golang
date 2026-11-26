@@ -45,6 +45,8 @@ func (m Model) updateHome(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 func (m Model) selectMenu() (tea.Model, tea.Cmd) {
 	switch menuItems[m.cursor] {
+	case "Products":
+		return m.openProducts()
 	case "Log out":
 		return m, logoutCmd(m.api)
 	}

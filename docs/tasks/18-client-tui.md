@@ -1,6 +1,6 @@
 # Task 18 — Client TUI
 
-**Priority:** 18 · **Owner:** Dev A · **Block:** 5 · **Status:** in progress (login screen done; register, confirm, forgot/reset, search, cart, payment and orders to do)
+**Priority:** 18 · **Owner:** Dev A · **Block:** 5 · **Status:** in progress (login, menu, logout and products done; cart, payment, orders, register/confirm and forgot/reset to do)
 **Blocked by:** [Task 17](17-api-client-package.md), [Task 12](12-cart-endpoints.md), [Task 15](15-order-endpoints-client-and-admin.md)
 
 ## Goal
@@ -12,7 +12,7 @@ The full client experience in `cmd/client`, using bubbletea + bubbles + huh + li
 ## Scope
 - [x] `internal/tui/client`: root bubbletea model with a screen stack / state enum — `Model` with a `screen` enum (`screenLogin`, `screenHome` so far), the `apiclient.Client`, a `huh.Form`, a spinner and an error banner ✅ 2026-11-26
 - [ ] Auth screens (huh forms): register, confirm (enter code), login, forgot/reset
-- [ ] Product search: input + results list/table (bubbles), select → detail
+- [x] Product search: input + results list/table (bubbles), select → detail — `products.go`: opens with the whole catalog, `/` (or tab) gives the keyboard to a bubbles `textinput`, Enter runs `SearchProducts`, up/down or k/j move through a windowed list (10 rows), the selected product's `PDT-` id and description are shown under the list, `a` adds one unit to the cart (`AddCartItem` with the internal `id`) and shows the cart count and total, Esc goes back. Money is formatted only in the view (`format.go`: `euros`, `truncate`, `window`) ✅ 2026-11-26
 - [ ] Cart screen: list lines, change qty, remove, show `total_ttc_cents` formatted `€`
 - [ ] Payment: huh form (card number, MM, YYYY, CVC) → on success show the new order
 - [ ] Order history: list (bubbles) + detail view with items + status + history
@@ -36,3 +36,6 @@ The full client experience in `cmd/client`, using bubbletea + bubbles + huh + li
 - Tests (`model_test.go`) need no terminal: `settle` behaves like the Bubble Tea runtime (runs a command, delivers the messages it produces back to `Update`, drops timers). Huh only renders after `Init`'s messages were delivered, and moves between fields through messages it sends to itself, so tests must do the same.
 - Checked for real in a tmux session: login screen, `email is required`, `invalid credentials` banner, hidden password, good login, `q`.
 - Home menu (`home.go`): `menuItems` (Products, Cart, Orders, Log out), a `cursor` moved with up/down or k/j (bounded), `enter` selects; entries not built yet show "... is not available yet." until the next key. **Log out** is a command (`logoutCmd` → `logoutDoneMsg`): the screen returns to a fresh login form even if the server cannot be reached, because the API client forgets its token anyway. Checked in tmux: menu after login, arrows, notice, log out, log in again.
+- A `productsState` struct holds the screen's state (input, items, cursor, typing, loading, notice) so `Model` does not grow field by field; while the search box has the keyboard, letters such as `a`, `q`, `j` are typed, not commands.
+- The spinner is shared: its tick is kept alive while either `m.loading` or `m.products.loading` is true.
+- Checked in tmux: catalog list, selection and description, search for "hoodie", add to cart (the row appears in `cart_items`), a search with no match, Esc back to the menu.

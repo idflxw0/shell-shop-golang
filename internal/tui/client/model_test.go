@@ -317,8 +317,9 @@ func TestMenuViewHighlightsTheCursor(t *testing.T) {
 }
 
 func TestUnfinishedMenuEntriesSayTheyAreNotAvailable(t *testing.T) {
-	m, cmd := update(homeModel(), enter)
-	if cmd != nil || !strings.Contains(m.View().Content, "Products is not available yet.") {
+	m, _ := update(homeModel(), key("down")) // Cart
+	m, cmd := update(m, enter)
+	if cmd != nil || !strings.Contains(m.View().Content, "Cart is not available yet.") {
 		t.Errorf("view:\n%s", m.View().Content)
 	}
 	m, _ = update(m, key("down"))
