@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/idflxw0/shell-shop-golang/internal/tui/ui"
 )
 
 var welcomeItems = []string{"Log in", "Create an account", "Confirm my account", "Forgot my password", "Quit"}
@@ -60,13 +62,13 @@ func (m Model) welcomeView() string {
 	b.WriteString("Welcome. What would you like to do?\n\n")
 	for i, item := range welcomeItems {
 		if i == m.welcomeCursor {
-			b.WriteString(selectedStyle.Render("> "+item) + "\n")
+			b.WriteString(ui.SelectedStyle.Render("> "+item) + "\n")
 		} else {
 			b.WriteString("  " + item + "\n")
 		}
 	}
 	if m.notice != "" {
-		b.WriteString("\n" + successStyle.Render(m.notice) + "\n")
+		b.WriteString("\n" + ui.SuccessStyle.Render(m.notice) + "\n")
 	}
-	return b.String() + "\n" + helpStyle.Render("up/down: move  enter: select  q: quit")
+	return b.String() + "\n" + ui.HelpStyle.Render("up/down: move  enter: select  q: quit")
 }
