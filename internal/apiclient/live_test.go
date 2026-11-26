@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-
 func TestLiveAgainstARunningServer(t *testing.T) {
 	url, adminEmail, adminPassword := os.Getenv("API_URL"), os.Getenv("ADMIN_EMAIL"), os.Getenv("ADMIN_PASSWORD")
 	if url == "" || adminEmail == "" || adminPassword == "" {
