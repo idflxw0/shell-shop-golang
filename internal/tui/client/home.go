@@ -59,9 +59,8 @@ func (m Model) selectMenu() (tea.Model, tea.Cmd) {
 // handleLogout goes back to the login screen. The API client has already forgotten
 // the token, even if the server could not be reached.
 func (m Model) handleLogout() (tea.Model, tea.Cmd) {
-	m.screen, m.role, m.cursor, m.err = screenLogin, "", 0, ""
-	m.form = newLoginForm()
-	return m, m.form.Init()
+	m.role, m.cursor, m.welcomeCursor = "", 0, 0
+	return m.openWelcome()
 }
 
 func (m Model) homeView() string {

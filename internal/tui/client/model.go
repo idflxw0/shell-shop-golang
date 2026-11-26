@@ -19,27 +19,32 @@ const (
 	screenPayment
 	screenReceipt
 	screenOrders
+	screenWelcome
+	screenAccount
 )
 
 // Model is the root model of the client app.
 type Model struct {
-	api      *apiclient.Client
-	screen   screen
-	form     *huh.Form
-	spinner  spinner.Model
-	loading  bool
-	err      string
-	role     string
-	cursor   int
-	products productsState
-	cart     cartState
-	payment  paymentState
-	orders   ordersState
+	api           *apiclient.Client
+	screen        screen
+	form          *huh.Form
+	spinner       spinner.Model
+	loading       bool
+	err           string
+	role          string
+	cursor        int
+	products      productsState
+	cart          cartState
+	payment       paymentState
+	orders        ordersState
+	account       accountState
+	notice        string
+	welcomeCursor int
 }
 
 // New builds the root model around an API client.
 func New(api *apiclient.Client) Model {
-	return Model{api: api, form: newLoginForm(), spinner: spinner.New(), products: newProductsState()}
+	return Model{api: api, screen: screenWelcome, form: newLoginForm(), spinner: spinner.New(), products: newProductsState()}
 }
 
 func (m Model) Init() tea.Cmd {
@@ -53,6 +58,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		switch m.screen {
+		case screenWelcome:
+			return m.updateWelcome(msg)
+		case screenLogin:
+			if msg.String() == "esc" && !m.loading {
+				return m.openWelcome()
+			}
+		case screenAccount:
+			if handled, model, cmd := m.accountKey(msg); handled {
+				return model, cmd
+			}
 		case screenHome:
 			return m.updateHome(msg)
 		case screenProducts:
@@ -76,7 +91,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 	case spinner.TickMsg:
-		if !m.loading && !m.products.loading && !m.cart.loading && !m.payment.loading && !m.orders.loading {
+		if !m.loading && !m.products.loading && !m.cart.loading && !m.payment.loading && !m.orders.loading && !m.account.loading {
 			return m, nil
 		}
 		var cmd tea.Cmd
@@ -98,11 +113,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleOrdersLoaded(msg)
 	case orderLoadedMsg:
 		return m.handleOrderLoaded(msg)
+	case accountDoneMsg:
+		return m.handleAccountDone(msg)
+	case resendDoneMsg:
+		return m.handleResendDone(msg)
 	}
 
 	switch {
 	case m.screen == screenLogin && !m.loading:
 		return m.updateLogin(msg)
+	case m.screen == screenAccount && !m.account.loading:
+		return m.updateAccount(msg)
 	case m.screen == screenPayment && !m.payment.loading:
 		return m.updatePayment(msg)
 	case m.screen == screenProducts && m.products.typing:
@@ -136,13 +157,17 @@ func (m Model) handleLogin(msg loginDoneMsg) (tea.Model, tea.Cmd) {
 		m.form = newLoginForm()
 		return m, m.form.Init()
 	}
-	m.screen, m.role, m.err = screenHome, msg.res.Role, ""
+	m.screen, m.role, m.err, m.notice = screenHome, msg.res.Role, "", ""
 	return m, nil
 }
 
 func (m Model) View() tea.View {
 	var body string
 	switch m.screen {
+	case screenWelcome:
+		body = m.welcomeView()
+	case screenAccount:
+		body = m.accountView()
 	case screenLogin:
 		body = m.loginView()
 	case screenHome:
@@ -167,9 +192,13 @@ func (m Model) loginView() string {
 	if m.loading {
 		return m.spinner.View() + " Logging in..."
 	}
-	out := m.form.View()
+	out := ""
+	if m.notice != "" {
+		out += successStyle.Render(m.notice) + "\n\n"
+	}
+	out += m.form.View()
 	if m.err != "" {
 		out += "\n" + errorStyle.Render(m.err)
 	}
-	return out + "\n\n" + helpStyle.Render("enter: next  up: previous field  ctrl+c: quit")
+	return out + "\n\n" + helpStyle.Render("enter: next  up: previous field  esc: back  ctrl+c: quit")
 }

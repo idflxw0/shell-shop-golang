@@ -8,6 +8,8 @@ var (
 	colorError   = lipgloss.Color("#E5484D")
 )
 
+var successStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#30A46C"))
+
 var selectedStyle = lipgloss.NewStyle().Bold(true).Foreground(colorPrimary)
 
 var (

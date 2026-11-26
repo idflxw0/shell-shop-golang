@@ -285,7 +285,7 @@ func TestFormsAnnounceTheKeyToGoBack(t *testing.T) {
 	if !strings.Contains(m.View().Content, "up: previous field") {
 		t.Errorf("the payment footer must mention it:\n%s", m.View().Content)
 	}
-	if !strings.Contains(start(newModel()).View().Content, "up: previous field") {
+	if !strings.Contains(start(loginModel()).View().Content, "up: previous field") {
 		t.Error("the login footer must mention it")
 	}
 }

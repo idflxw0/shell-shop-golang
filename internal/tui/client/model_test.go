@@ -19,6 +19,16 @@ func newModel() Model {
 	return New(apiclient.New("http://example.invalid"))
 }
 
+// atLogin puts a model on the login screen, which is one step after the welcome menu.
+func atLogin(m Model) Model {
+	m.screen = screenLogin
+	return m
+}
+
+func loginModel() Model {
+	return atLogin(newModel())
+}
+
 // settle behaves like the Bubble Tea runtime for a command: it runs it, delivers the messages it
 // produces to Update (and so on, for the commands those return), and returns the final model.
 // Timers (spinner, cursor blink) are dropped. The answer of the login command is not delivered
@@ -41,7 +51,7 @@ func settleHolding(m Model, cmd tea.Cmd) (Model, []tea.Msg) {
 		var next []tea.Cmd
 		for _, msg := range runAll(pending...) {
 			switch msg.(type) {
-			case loginDoneMsg, payDoneMsg:
+			case loginDoneMsg, payDoneMsg, accountDoneMsg:
 				held = append(held, msg)
 				continue
 			case spinner.TickMsg:
@@ -154,7 +164,7 @@ func TestCtrlCQuitsOnEveryScreen(t *testing.T) {
 }
 
 func TestQTypesInTheFormButQuitsOnTheHomeScreen(t *testing.T) {
-	m := typeText(t, start(newModel()), "q")
+	m := typeText(t, start(loginModel()), "q")
 	if m.screen != screenLogin {
 		t.Fatal("typing q on the login screen must not leave it")
 	}
@@ -171,7 +181,7 @@ func TestQTypesInTheFormButQuitsOnTheHomeScreen(t *testing.T) {
 }
 
 func TestLoginScreenShowsTheFormAndTheHints(t *testing.T) {
-	v := start(newModel()).View()
+	v := start(loginModel()).View()
 	for _, want := range []string{"Shell Shop", "Email", "Password", "ctrl+c"} {
 		if !strings.Contains(v.Content, want) {
 			t.Errorf("the login view must contain %q:\n%s", want, v.Content)
@@ -183,7 +193,7 @@ func TestLoginScreenShowsTheFormAndTheHints(t *testing.T) {
 }
 
 func TestSubmittingAnEmptyFormShowsAValidationError(t *testing.T) {
-	m, _ := pressEnter(start(newModel()))
+	m, _ := pressEnter(start(loginModel()))
 	if m.loading {
 		t.Error("an empty email must not start a login")
 	}
@@ -194,7 +204,7 @@ func TestSubmittingAnEmptyFormShowsAValidationError(t *testing.T) {
 
 func TestLoginFlowSendsTheCredentialsAndShowsTheHomeScreen(t *testing.T) {
 	api, got := loginServer(t, http.StatusOK, `{"token":"tok","role":"client"}`)
-	m := start(New(api))
+	m := start(atLogin(New(api)))
 
 	m = typeText(t, m, "me@shop.local")
 	m, _ = pressEnter(m)
@@ -228,7 +238,7 @@ func TestLoginFlowSendsTheCredentialsAndShowsTheHomeScreen(t *testing.T) {
 
 func TestFailedLoginShowsABannerAndAFreshForm(t *testing.T) {
 	api, _ := loginServer(t, http.StatusUnauthorized, `{"error":"invalid credentials"}`)
-	m := start(New(api))
+	m := start(atLogin(New(api)))
 	m = typeText(t, m, "me@shop.local")
 	m, _ = pressEnter(m)
 	m = typeText(t, m, "wrong")
@@ -327,7 +337,7 @@ func TestMenuViewHighlightsTheCursor(t *testing.T) {
 	}
 }
 
-func TestLogoutCallsTheAPIAndReturnsToTheLoginScreen(t *testing.T) {
+func TestLogoutCallsTheAPIAndReturnsToTheWelcomeMenu(t *testing.T) {
 	var gotAuth, gotPath string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotAuth, gotPath = r.Header.Get("Authorization"), r.URL.Path
@@ -338,7 +348,7 @@ func TestLogoutCallsTheAPIAndReturnsToTheLoginScreen(t *testing.T) {
 	api.SetToken("tok")
 
 	m := New(api)
-	m.screen, m.role, m.cursor = screenHome, "client", 3
+	m.screen, m.role, m.cursor, m.welcomeCursor = screenHome, "client", 3, 2
 	m, cmd := update(m, enter)
 	if cmd == nil {
 		t.Fatal("selecting Log out must start a command")
@@ -353,14 +363,17 @@ func TestLogoutCallsTheAPIAndReturnsToTheLoginScreen(t *testing.T) {
 
 	m, cmd = update(m, msg)
 	m, _ = settle(m, cmd)
-	if m.screen != screenLogin || m.role != "" || m.cursor != 0 {
+	if m.welcomeCursor != 0 {
+		t.Errorf("the welcome menu starts on its first entry again: %d", m.welcomeCursor)
+	}
+	if m.screen != screenWelcome || m.role != "" || m.cursor != 0 {
 		t.Errorf("after logout: screen %d, role %q, cursor %d", m.screen, m.role, m.cursor)
 	}
 	if api.Token() != "" {
 		t.Error("the API client must have forgotten the token")
 	}
-	if !strings.Contains(m.View().Content, "Email") {
-		t.Errorf("a fresh login form must be shown:\n%s", m.View().Content)
+	if !strings.Contains(m.View().Content, "Log in") || !strings.Contains(m.View().Content, "Create an account") {
+		t.Errorf("the welcome menu must be shown:\n%s", m.View().Content)
 	}
 }
 
@@ -377,7 +390,7 @@ func TestLogoutStillLeavesWhenTheServerIsUnreachable(t *testing.T) {
 		t.Fatalf("got %+v", msg)
 	}
 	m, _ = update(m, msg)
-	if m.screen != screenLogin || api.Token() != "" {
+	if m.screen != screenWelcome || api.Token() != "" {
 		t.Errorf("the user must be logged out locally anyway: screen %d, token %q", m.screen, api.Token())
 	}
 }
