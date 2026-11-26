@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const keyboardJSON = `{"business_id":"PDT-SF8X26","name":"Keyboard","description":"Clicky","category":"Hardware",
+const keyboardJSON = `{"id":5,"business_id":"PDT-SF8X26","name":"Keyboard","description":"Clicky","category":"Hardware",
 	"price_ht_cents":8333,"price_ttc_cents":10000,"created_at":"2026-11-22T10:00:00Z"}`
 
 func int64p(v int64) *int64 { return &v }
@@ -43,7 +43,7 @@ func TestSearchProductsBuildsTheQueryAndDecodesTheProducts(t *testing.T) {
 		t.Fatalf("got %d products", len(products))
 	}
 	p := products[0]
-	if p.BusinessID != "PDT-SF8X26" || p.Name != "Keyboard" || p.PriceHTCents != 8333 || p.PriceTTCCents != 10000 || p.Category != "Hardware" {
+	if p.ID != 5 || p.BusinessID != "PDT-SF8X26" || p.Name != "Keyboard" || p.PriceHTCents != 8333 || p.PriceTTCCents != 10000 || p.Category != "Hardware" {
 		t.Errorf("product: %+v", p)
 	}
 	if p.CreatedAt.Year() != 2026 {

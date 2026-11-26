@@ -25,7 +25,7 @@ Write this file's endpoints down before coding handlers — it is the paralleliz
 | GET | `/products/{business_id}` | user | — | `200 Product` |
 | POST | `/admin/products` | admin | `{name, description, category, price_ht_cents}` | `201 Product` — generates `PDT-` id |
 
-`Product = {business_id, name, description, category, price_ht_cents, price_ttc_cents, created_at}`
+`Product = {id, business_id, name, description, category, price_ht_cents, price_ttc_cents, created_at}`
 
 Search semantics: `q` → `ILIKE '%q%'` on name/description/category; if `q` parses as an integer it also matches `price_ht_cents = q` or `price_ttc_cents = q`. `category` exact. `min_price`/`max_price` compare `price_ttc_cents`.
 

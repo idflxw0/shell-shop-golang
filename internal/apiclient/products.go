@@ -9,6 +9,7 @@ import (
 
 // Product is an item of the catalog. Prices are in cents.
 type Product struct {
+	ID            int64     `json:"id"`
 	BusinessID    string    `json:"business_id"`
 	Name          string    `json:"name"`
 	Description   string    `json:"description"`

@@ -76,7 +76,7 @@ func TestSearchPassesTheCriteriaAndShapesTheResponse(t *testing.T) {
 	}
 	p := got.Products[0]
 	for key, want := range map[string]any{
-		"business_id": "PDT-SF8X26", "name": "Keyboard", "description": "Clicky", "category": "Hardware",
+		"id": float64(5), "business_id": "PDT-SF8X26", "name": "Keyboard", "description": "Clicky", "category": "Hardware",
 		"price_ht_cents": float64(8333), "price_ttc_cents": float64(10000),
 	} {
 		if p[key] != want {

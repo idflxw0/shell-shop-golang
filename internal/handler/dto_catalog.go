@@ -16,6 +16,7 @@ type createProductRequest struct {
 
 // productResponse is the Product of the API contract.
 type productResponse struct {
+	ID            int64     `json:"id"`
 	BusinessID    string    `json:"business_id"`
 	Name          string    `json:"name"`
 	Description   string    `json:"description"`
@@ -27,7 +28,7 @@ type productResponse struct {
 
 func toProductResponse(p domain.Product) productResponse {
 	return productResponse{
-		BusinessID: p.BusinessID, Name: p.Name, Description: p.Description, Category: p.Category,
+		ID: p.ID, BusinessID: p.BusinessID, Name: p.Name, Description: p.Description, Category: p.Category,
 		PriceHTCents: p.PriceHTCents, PriceTTCCents: p.PriceTTCCents, CreatedAt: p.CreatedAt,
 	}
 }
