@@ -72,6 +72,7 @@ func toOrderResponse(o domain.Order) orderResponse {
 
 type orderSummaryResponse struct {
 	BusinessID    string    `json:"business_id"`
+	UserID        int64     `json:"user_id"`
 	Status        string    `json:"status"`
 	TotalTTCCents int64     `json:"total_ttc_cents"`
 	CreatedAt     time.Time `json:"created_at"`
@@ -85,7 +86,7 @@ func toOrdersResponse(orders []domain.Order) ordersResponse {
 	out := make([]orderSummaryResponse, 0, len(orders))
 	for _, o := range orders {
 		out = append(out, orderSummaryResponse{
-			BusinessID: o.BusinessID, Status: string(o.Status), TotalTTCCents: o.TotalTTCCents, CreatedAt: o.CreatedAt,
+			BusinessID: o.BusinessID, UserID: o.UserID, Status: string(o.Status), TotalTTCCents: o.TotalTTCCents, CreatedAt: o.CreatedAt,
 		})
 	}
 	return ordersResponse{Orders: out}

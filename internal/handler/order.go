@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/idflxw0/shell-shop-golang/internal/domain"
@@ -19,6 +20,7 @@ type orderService interface {
 // orderAdminService is what the admin routes need.
 type orderAdminService interface {
 	Get(ctx context.Context, businessID string) (domain.Order, error)
+	List(ctx context.Context, userID *int64) ([]domain.Order, error)
 	ChangeStatus(ctx context.Context, admin domain.User, businessID string, to domain.Status, reason string) (domain.Order, error)
 	CreateForUser(ctx context.Context, admin domain.User, in service.AdminOrderInput) (domain.Order, error)
 }
@@ -102,6 +104,25 @@ func (h *OrderHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toOrderResponse(order))
+}
+
+// ListAll handles GET /admin/orders: the orders of everybody, newest first, or of one user with ?user_id=.
+func (h *OrderHandler) ListAll(w http.ResponseWriter, r *http.Request) {
+	var userID *int64
+	if raw := r.URL.Query().Get("user_id"); raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id < 1 {
+			writeErr(w, http.StatusBadRequest, "user_id must be a positive number")
+			return
+		}
+		userID = &id
+	}
+	orders, err := h.admin.List(r.Context(), userID)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toOrdersResponse(orders))
 }
 
 // ChangeStatus handles PATCH /admin/orders/{business_id}/status.

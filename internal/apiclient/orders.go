@@ -65,6 +65,7 @@ type Order struct {
 // OrderSummary is a line of the list of orders.
 type OrderSummary struct {
 	BusinessID    string    `json:"business_id"`
+	UserID        int64     `json:"user_id"`
 	Status        string    `json:"status"`
 	TotalTTCCents int64     `json:"total_ttc_cents"`
 	CreatedAt     time.Time `json:"created_at"`
