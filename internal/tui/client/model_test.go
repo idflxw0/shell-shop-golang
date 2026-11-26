@@ -13,6 +13,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/idflxw0/shell-shop-golang/internal/apiclient"
+	"github.com/idflxw0/shell-shop-golang/internal/tui/ui"
 )
 
 func newModel() Model {
@@ -267,12 +268,12 @@ func TestFailedLoginShowsABannerAndAFreshForm(t *testing.T) {
 func TestErrorText(t *testing.T) {
 	api, _ := loginServer(t, http.StatusConflict, `{"error":"email already taken"}`)
 	_, err := api.Register(t.Context(), apiclient.RegisterRequest{})
-	if got := errorText(err); got != "email already taken" {
+	if got := ui.ErrorText(err); got != "email already taken" {
 		t.Errorf("an API error shows the server's message, got %q", got)
 	}
 
 	_, err = apiclient.New("http://127.0.0.1:1").Login(t.Context(), "a", "b")
-	if got := errorText(err); got != "cannot reach the server" {
+	if got := ui.ErrorText(err); got != "cannot reach the server" {
 		t.Errorf("a network failure shows a generic message, got %q", got)
 	}
 }

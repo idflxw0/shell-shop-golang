@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/idflxw0/shell-shop-golang/internal/apiclient"
+	"github.com/idflxw0/shell-shop-golang/internal/tui/ui"
 )
 
 var menuItems = []string{"Products", "Cart", "Orders", "Log out"}
@@ -68,11 +69,11 @@ func (m Model) homeView() string {
 	b.WriteString("You are logged in as " + m.role + ".\n\n")
 	for i, item := range menuItems {
 		if i == m.cursor {
-			b.WriteString(selectedStyle.Render("> "+item) + "\n")
+			b.WriteString(ui.SelectedStyle.Render("> "+item) + "\n")
 		} else {
 			b.WriteString("  " + item + "\n")
 		}
 	}
-	b.WriteString("\n" + helpStyle.Render("up/down: move  enter: select  q: quit"))
+	b.WriteString("\n" + ui.HelpStyle.Render("up/down: move  enter: select  q: quit"))
 	return b.String()
 }

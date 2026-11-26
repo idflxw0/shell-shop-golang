@@ -36,6 +36,8 @@ internal/mail     Mailer interface + smtp (Mailpit) / log impls
 internal/apiclient  typed HTTP client used by both TUIs
 internal/tui/client   bubbletea models for the client app
 internal/tui/admin    bubbletea models for the admin app
+internal/tui/ui       styles and helpers shared by both TUIs (Euros, Window, form keys, error text)
+internal/tui/uitest   test harness: runs any tea.Model without a terminal
 internal/ssh      wish server wiring (hosts tui/client and tui/admin)
 
 internal/repository/migrations/   0001_*.sql, 0002_*.sql, ... applied in order at server start

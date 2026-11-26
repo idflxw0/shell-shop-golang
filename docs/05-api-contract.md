@@ -45,8 +45,9 @@ Search semantics: `q` → `ILIKE '%q%'` on name/description/category; if `q` par
 
 | Method | Path | Auth | Request | Response |
 |---|---|---|---|---|
-| GET | `/orders` | user | — | `200 {orders: [OrderSummary]}` — caller's own |
+| GET | `/orders` | user | — | `200 {orders: [OrderSummary]}` — caller's own. `OrderSummary` = `{business_id, user_id, status, total_ttc_cents, created_at}` |
 | GET | `/orders/{business_id}` | user | — | `200 Order` — 404 if not caller's (admin may read any) |
+| GET | `/admin/orders` | admin | `?user_id=` (optional) | `200 {orders: [OrderSummary]}` — everybody's orders, newest first; `400` if `user_id` is not a positive number |
 | PATCH | `/admin/orders/{business_id}/status` | admin | `{status, reason?}` | `200 Order` — validates transition; `reason` required for `annulé` |
 | POST | `/admin/orders` | admin | `{user_id, items: [{product_id, qty}], status?}` | `201 Order` — built without a cart |
 
