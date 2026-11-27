@@ -4,7 +4,7 @@ Every settled decision, with the reasoning so any team member can defend it. Kee
 
 ## Teacher answers (2026-10-05)
 
-B1 and B2 below were open questions; both are now answered. Only B3 remains to confirm.
+B1, B2 and B3 below were open questions; all are now settled.
 
 ### B1. Database driver — ✅ answered
 > Le sujet impose `database/sql` « sans aucun autre framework ». Un driver PostgreSQL est indispensable. Peut-on utiliser `github.com/jackc/pgx/v5` uniquement comme driver (via `database/sql`, sans son API propre), ou faut-il rester sur `lib/pq` ? Un driver compte-t-il comme un « framework » interdit ?
@@ -18,7 +18,7 @@ B1 and B2 below were open questions; both are now answered. Only B3 remains to c
 - **Answer:** use **Mailpit in dev and in prod**; in prod the Mailpit web UI is reached through a subdomain.
 - **Decision:** no Resend. The `Mailer` interface keeps two implementations: `smtp` (Mailpit via `net/smtp`) and `log`. [Task 06](tasks/06-mailer-abstraction.md) is unblocked.
 
-### B3. Deliverable format (still to confirm, not a real question)
+### B3. Deliverable format (settled: a ZIP archive, see the subject)
 > Le livrable est bien une archive ZIP déposée sur MyGES, et non un lien Git ?
 - Explicit penalty line in the subject. Confirm once.
 
@@ -78,3 +78,8 @@ B1 and B2 below were open questions; both are now answered. Only B3 remains to c
 
 ## Deliverable
 - **ZIP archive** on MyGES (not a git link). Contents: code, `README`, `docker-compose.yaml`, `Dockerfile`, `migrations/`, `docs/`. Exclude `.cache/`, `.config/`, built binaries, `.env`.
+
+### Logs and secrets (2026-11-27)
+- Card details, tokens, passwords and one-time codes are never written to the server log (a test covers the codes). `MAIL_PROVIDER=log` is the one development exception: it prints the whole message, code included.
+- The delivery archive is built by `make dist` from the files git considers part of the project, so `.env`, `.ssh/`, caches and binaries cannot be included by mistake.
+

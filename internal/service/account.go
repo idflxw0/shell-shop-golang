@@ -12,7 +12,8 @@ import (
 )
 
 // issueCode creates a code of the given purpose for a user, stores its hash and mails it.
-// A mail failure is logged, not returned: the code is also in the log, and the user can ask for a new one.
+// A mail failure is logged, not returned: the user can ask for a new code. The code itself is never
+// logged here (it is stored hashed): only MAIL_PROVIDER=log, a development setting, prints the message.
 func (s *AuthService) issueCode(ctx context.Context, user domain.User, purpose, subject, intro string) error {
 	code, codeHash, err := auth.NewVerificationCode()
 	if err != nil {
@@ -23,9 +24,6 @@ func (s *AuthService) issueCode(ctx context.Context, user domain.User, purpose, 
 	if _, err := s.codes.Create(ctx, user.ID, purpose, codeHash, expires); err != nil {
 		return err
 	}
-
-	// The code is always logged too, so a demo never depends on mail delivery.
-	log.Printf("%s code for %s: %s", purpose, user.Email, code)
 
 	body := fmt.Sprintf("%s\n\nYour code is %s.\nIt is valid for %d minutes.\n",
 		intro, code, int(verificationCodeTTL.Minutes()))

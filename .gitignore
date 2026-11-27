@@ -40,3 +40,6 @@ go.work.sum
 /client
 /admin
 *.zip
+
+# SSH host key (generated at the first start)
+.ssh/

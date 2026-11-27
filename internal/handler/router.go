@@ -10,10 +10,6 @@ func healthz(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(`{"status":"ok"}`))
 }
 
-func adminPing(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, messageResponse{Message: "admin ok"})
-}
-
 // NewRouter returns a new HTTP router with all the routes registered.
 func NewRouter(auth *AuthHandler, catalog *CatalogHandler, cart *CartHandler, orders *OrderHandler, users *UserAdminHandler) *http.ServeMux {
 	mux := http.NewServeMux()
@@ -29,9 +25,6 @@ func NewRouter(auth *AuthHandler, catalog *CatalogHandler, cart *CartHandler, or
 	// authed wraps a handler so that only logged-in users reach it; admin also requires the admin role.
 	authed := func(h http.HandlerFunc) http.Handler { return auth.RequireAuth(h) }
 	admin := func(h http.HandlerFunc) http.Handler { return auth.RequireAuth(RequireAdmin(h)) }
-
-	// Temporary route to check admin gating (the real /admin/... routes come with Tasks 15 and 16).
-	mux.Handle("GET /admin/ping", admin(adminPing))
 
 	// Catalog. "/products/search" is more specific than "/products/{business_id}", so it wins.
 	mux.Handle("GET /products/search", authed(catalog.SearchProducts))

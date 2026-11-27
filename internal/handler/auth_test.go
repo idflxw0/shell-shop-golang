@@ -251,24 +251,45 @@ func TestAccountEndpoints(t *testing.T) {
 	}
 }
 
+// adminRoutes lists every route that is reserved to administrators.
+var adminRoutes = []struct{ method, path, body string }{
+	{"POST", "/admin/products", `{"name":"x","price_ht_cents":100}`},
+	{"GET", "/admin/orders", ""},
+	{"POST", "/admin/orders", `{"user_id":1,"items":[{"product_id":1,"qty":1}]}`},
+	{"PATCH", "/admin/orders/CMD-1F2S8B/status", `{"status":"payé"}`},
+	{"GET", "/admin/users", ""},
+	{"POST", "/admin/users", `{"email":"a@b.c"}`},
+	{"PATCH", "/admin/users/5", `{"role":"admin"}`},
+	{"DELETE", "/admin/users/5", ""},
+	{"POST", "/admin/users/5/confirm", ""},
+}
+
 func TestAdminRoutesAreGated(t *testing.T) {
 	tests := []struct {
 		name  string
 		fake  *fakeAuth
 		token string
-		want  int
+		want  int // 0 = "let through": any answer except 401 and 403
 	}{
 		{"no token", &fakeAuth{}, "", http.StatusUnauthorized},
 		{"unknown token", &fakeAuth{authErr: domain.ErrUnauthorized}, "dead", http.StatusUnauthorized},
 		{"client", &fakeAuth{authUser: domain.User{ID: 1, Role: domain.RoleClient}}, "tok", http.StatusForbidden},
-		{"admin", &fakeAuth{authUser: domain.User{ID: 2, Role: domain.RoleAdmin}}, "tok", http.StatusOK},
+		{"admin", &fakeAuth{authUser: domain.User{ID: 2, Role: domain.RoleAdmin}}, "tok", 0},
 	}
 	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			rec := do(t, tc.fake, "GET", "/admin/ping", "", tc.token)
-			if rec.Code != tc.want {
-				t.Errorf("status: got %d, want %d", rec.Code, tc.want)
-			}
-		})
+		for _, rt := range adminRoutes {
+			t.Run(tc.name+" "+rt.method+" "+rt.path, func(t *testing.T) {
+				rec := do(t, tc.fake, rt.method, rt.path, rt.body, tc.token)
+				if tc.want == 0 {
+					if rec.Code == http.StatusUnauthorized || rec.Code == http.StatusForbidden {
+						t.Errorf("an administrator must get through, got %d", rec.Code)
+					}
+					return
+				}
+				if rec.Code != tc.want {
+					t.Errorf("status: got %d, want %d", rec.Code, tc.want)
+				}
+			})
+		}
 	}
 }

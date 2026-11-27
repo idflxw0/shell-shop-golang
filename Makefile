@@ -11,7 +11,7 @@ GO_TTY := $(DC) exec go go
 # Optional: restrict `logs` / `restart` to one service, e.g. make logs SERVICE=go
 SERVICE ?=
 
-.PHONY: help up down restart ps logs sh version fmt vet test cover build tidy run-server seed run-client run-admin db db-reset db-query go
+.PHONY: help up down restart ps logs sh version fmt vet test cover build tidy run-server seed run-client run-admin db db-reset db-query dist go
 
 # ---------------------------------------------------------------- Compose
 
@@ -88,3 +88,13 @@ db-reset: ## Wipe the dev database (drops every table, dev only)
 
 db-query: ## Run one SQL query: make db-query SQL="SELECT * FROM users WHERE role = 'admin'"
 	@printf '%s\n' "$$SQL" | $(DC) exec -T database sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+
+# ---------------------------------------------------------------- Delivery
+
+# The archive holds what git considers part of the project: tracked and new files, never the ignored ones
+DIST_ZIP ?= shell-shop.zip
+dist: ## Build the delivery archive (shell-shop.zip)
+	@rm -f $(DIST_ZIP)
+	@git ls-files --cached --others --exclude-standard | zip -q -@ $(DIST_ZIP)
+	@echo "$(DIST_ZIP): $$(unzip -Z1 $(DIST_ZIP) | wc -l) files, $$(du -h $(DIST_ZIP) | cut -f1)"
+

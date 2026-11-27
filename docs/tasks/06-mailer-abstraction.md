@@ -22,7 +22,7 @@ A `Mailer` interface with a Mailpit (SMTP) implementation used in dev and prod, 
 
 ## Notes / gotchas
 - `net/smtp` is frozen but fine for this. No STARTTLS needed against Mailpit.
-- Whatever the provider, the auth flows ([Task 07](07-confirmation-and-reset-flows.md)) also `log.Printf` the code so a demo never depends on mail delivery.
+- ~~The auth flows also `log.Printf` the code so a demo never depends on mail delivery.~~ **Removed 2026-11-27**: codes are stored hashed, so printing them in clear in the server log defeated that; a test now checks they are never logged. Only `MAIL_PROVIDER=log` (development) prints the message. If Mailpit were down during a demo, start the server with `MAIL_PROVIDER=log`.
 - Prod also uses Mailpit (teacher answer B2): its web UI is served on a subdomain behind a reverse proxy and must be protected with `MP_UI_AUTH`, since it shows every confirmation/reset code.
 - Mailpit is published on host ports **1026** (SMTP) and **8026** (UI), not 1025/8025, because those are often taken by other projects. Inside the Docker network it is still `mailpit:1025` / `mailpit:8025`.
-- `AuthService.Register` sends the mail but does not fail if sending fails (the account already exists; the user can request a new code in Task 07). The code is also logged.
+- `AuthService.Register` sends the mail but does not fail if sending fails (the account already exists; the user can request a new code in Task 07). ~~The code is also logged.~~ (no longer, see above)

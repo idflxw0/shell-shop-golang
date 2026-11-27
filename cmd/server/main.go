@@ -1,6 +1,6 @@
 // Command server runs the HTTP API, or one of its maintenance subcommands:
 //
-//	server        start the API
+//	server        start the API and the SSH servers
 //	server seed   create the administrator account and the demo products
 package main
 
@@ -16,6 +16,7 @@ import (
 	"github.com/idflxw0/shell-shop-golang/internal/mail"
 	"github.com/idflxw0/shell-shop-golang/internal/repository"
 	"github.com/idflxw0/shell-shop-golang/internal/service"
+	sshhost "github.com/idflxw0/shell-shop-golang/internal/ssh"
 )
 
 // services groups the use cases the commands need.
@@ -98,6 +99,16 @@ func serve(cfg config.Config, svc services) {
 		handler.NewOrderHandler(svc.orders, svc.orderAdmin),
 		handler.NewUserAdminHandler(svc.userAdmin),
 	)
+
+	// Both TUIs are also served over SSH; they call this same API.
+	stopSSH, err := sshhost.Start(sshhost.Options{
+		ClientAddr: cfg.SSHClientAddr, AdminAddr: cfg.SSHAdminAddr, HostKeyPath: cfg.SSHHostKey, APIURL: sshhost.APIURL(cfg.ListenAddr),
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer stopSSH()
+
 	log.Printf("listening on %s", cfg.ListenAddr)
 	log.Fatal(http.ListenAndServe(cfg.ListenAddr, router))
 }

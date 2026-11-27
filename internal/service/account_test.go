@@ -1,9 +1,13 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log"
+	"os"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -268,5 +272,30 @@ func TestAConfirmationCodeCannotResetAPassword(t *testing.T) {
 
 	if err := e.svc.ResetPassword(ctx, "alice@example.com", code, "brand-new-pass"); !errors.Is(err, domain.ErrInvalidCode) {
 		t.Errorf("got %v, want ErrInvalidCode", err)
+	}
+}
+
+func TestCodesAreNeverWrittenToTheServerLog(t *testing.T) {
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	ctx := context.Background()
+
+	e := newAccountEnv(t, false)
+	if err := e.svc.ResendConfirmation(ctx, "alice@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	confirmationCode := e.lastCode(t)
+
+	confirmed := newAccountEnv(t, true)
+	if err := confirmed.svc.ForgotPassword(ctx, "alice@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	resetCode := confirmed.lastCode(t)
+
+	for name, code := range map[string]string{"confirmation": confirmationCode, "reset": resetCode} {
+		if strings.Contains(logs.String(), code) {
+			t.Errorf("the %s code must not be in the log: %q", name, logs.String())
+		}
 	}
 }

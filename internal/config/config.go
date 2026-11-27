@@ -14,6 +14,9 @@ type Config struct {
 	MailFrom      string
 	AdminEmail    string
 	AdminPassword string
+	SSHClientAddr string // where the client app is served over SSH
+	SSHAdminAddr  string // where the admin app is served over SSH
+	SSHHostKey    string // file of the SSH host key, created at the first start
 }
 
 func Load() (Config, error) {
@@ -34,6 +37,9 @@ func Load() (Config, error) {
 	if cfg.MailFrom == "" {
 		cfg.MailFrom = "no-reply@shop.local" // Default sender address
 	}
+	cfg.SSHClientAddr = envOr("SSH_CLIENT_ADDR", ":2222")
+	cfg.SSHAdminAddr = envOr("SSH_ADMIN_ADDR", ":2223")
+	cfg.SSHHostKey = envOr("SSH_HOST_KEY_PATH", ".ssh/shell_shop_ed25519")
 	cfg.AdminEmail = os.Getenv("ADMIN_EMAIL")
 	cfg.AdminPassword = os.Getenv("ADMIN_PASSWORD")
 	cfg.DatabaseURL = os.Getenv("DATABASE_URL")
@@ -41,4 +47,12 @@ func Load() (Config, error) {
 		return Config{}, errors.New("DATABASE_URL environment variable is not set")
 	}
 	return cfg, nil
+}
+
+// envOr returns the environment variable, or the fallback when it is empty.
+func envOr(name, fallback string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return fallback
 }

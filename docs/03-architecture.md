@@ -106,6 +106,11 @@ The API server is the **only** process that touches the database. Both TUIs and 
 - Port **2222** → runs the `internal/tui/client` bubbletea program.
 - Port **2223** → runs the `internal/tui/admin` bubbletea program.
 - Connections are accepted without public-key auth; SSH is only the transport. The bubbletea login screen is the real gate, using the same `apiclient` as the terminal binaries.
+- **One API client per session** (`perSession` in `internal/ssh/server.go`): two people connected at the same time never share a login. When the app ends (quit, closed terminal, dropped connection) the session's token is revoked on the API (`POST /auth/logout`), unless the user already logged out.
+- The hosted apps call the API at the URL derived from `LISTEN_ADDR` (`:8080` becomes `http://localhost:8080`).
+- A session without a terminal (`ssh host command`) is refused ("Requires an active PTY"); a panic in one session is logged and does not stop the server; idle sessions are closed after 30 minutes.
+- **Host key:** generated at the first start in `SSH_HOST_KEY_PATH` (default `.ssh/shell_shop_ed25519`, gitignored) and reused afterwards, so clients do not see it change. Both ports use the same key.
+- A busy SSH port stops the server at startup with a clear error (`ssh admin server: listen tcp :2223: bind: address already in use`).
 
 ## Config (env vars)
 
@@ -117,6 +122,6 @@ The API server is the **only** process that touches the database. Both TUIs and 
 | `MAIL_PROVIDER` | `smtp` \| `log` | `smtp` |
 | `SMTP_ADDR` | Mailpit SMTP (dev and prod) | `mailpit:1025` |
 | `MAIL_FROM` | From address | `no-reply@shop.local` |
-| `APP_BASE_URL` | for links in emails | `http://localhost:8081` |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | seed admin | set in `.env` |
 | `SSH_CLIENT_ADDR` / `SSH_ADMIN_ADDR` | wish listen addrs | `:2222` / `:2223` |
+| `SSH_HOST_KEY_PATH` | SSH host key file | `.ssh/shell_shop_ed25519` |
