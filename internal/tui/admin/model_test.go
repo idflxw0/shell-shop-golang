@@ -197,14 +197,3 @@ func TestLogoutStillLeavesWhenTheServerIsUnreachable(t *testing.T) {
 		t.Errorf("the user must be logged out locally anyway")
 	}
 }
-
-func TestUnbuiltEntriesSayTheyAreNotAvailable(t *testing.T) {
-	m, _, _ := loggedInAsAdmin(t)
-	for i := 0; i < 3; i++ {
-		m = uitest.Press(m, "down")
-	}
-	m = uitest.Press(m, "enter")
-	if !strings.Contains(uitest.Content(m), "Users is not available yet.") {
-		t.Errorf("view:\n%s", uitest.Content(m))
-	}
-}

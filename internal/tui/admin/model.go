@@ -23,6 +23,7 @@ const (
 	screenOrders
 	screenNewOrder
 	screenCatalog
+	screenUsers
 )
 
 var menuItems = []string{"Orders", "New order", "Products", "Users", "Log out"}
@@ -40,6 +41,7 @@ type Model struct {
 	orders   ordersState
 	newOrder newOrderState
 	catalog  catalogState
+	users    usersState
 }
 
 // New builds the root model around an API client.
@@ -64,9 +66,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateNewOrder(msg)
 		case screenCatalog:
 			return m.updateCatalog(msg)
+		case screenUsers:
+			return m.updateUsers(msg)
 		}
 	case spinner.TickMsg:
-		if !m.loading && !m.orders.loading && !m.newOrder.loading && !m.catalog.loading {
+		if !m.loading && !m.orders.loading && !m.newOrder.loading && !m.catalog.loading && !m.users.loading {
 			return m, nil
 		}
 		var cmd tea.Cmd
@@ -92,11 +96,25 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleCatalogLoaded(msg)
 	case productCreatedMsg:
 		return m.handleProductCreated(msg)
+	case userListMsg:
+		return m.handleUserList(msg)
+	case userSavedMsg:
+		return m.handleUserSaved(msg)
+	case userConfirmedMsg:
+		return m.handleUserConfirmed(msg)
+	case userDeletedMsg:
+		return m.handleUserDeleted(msg)
 	}
 
 	switch {
 	case m.screen == screenLogin && !m.loading:
 		return m.updateLogin(msg)
+	case m.screen == screenUsers && m.users.form != nil:
+		return m.updateUserForm(msg)
+	case m.screen == screenUsers && m.users.typing:
+		var cmd tea.Cmd
+		m.users.input, cmd = m.users.input.Update(msg)
+		return m, cmd
 	case m.screen == screenCatalog && m.catalog.form != nil:
 		return m.updateProductForm(msg)
 	case m.screen == screenCatalog && m.catalog.typing:
@@ -132,6 +150,8 @@ func (m Model) View() tea.View {
 		body = m.newOrderView()
 	case screenCatalog:
 		body = m.catalogView()
+	case screenUsers:
+		body = m.usersView()
 	}
 	v := tea.NewView(ui.TitleStyle.Render("Shell Shop - Administration") + "\n\n" + body + "\n")
 	v.AltScreen = true
@@ -162,8 +182,9 @@ func (m Model) updateMenu(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m.openNewOrder()
 		case "Products":
 			return m.openCatalog()
+		case "Users":
+			return m.openUsers()
 		}
-		m.notice = menuItems[m.cursor] + " is not available yet."
 	}
 	return m, nil
 }
@@ -177,9 +198,6 @@ func (m Model) menuView() string {
 		} else {
 			b.WriteString("  " + item + "\n")
 		}
-	}
-	if m.notice != "" {
-		b.WriteString("\n" + m.notice + "\n")
 	}
 	return b.String() + "\n" + ui.HelpStyle.Render("up/down: move  enter: select  q: quit")
 }
