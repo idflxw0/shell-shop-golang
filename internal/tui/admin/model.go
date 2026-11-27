@@ -22,6 +22,7 @@ const (
 	screenMenu
 	screenOrders
 	screenNewOrder
+	screenCatalog
 )
 
 var menuItems = []string{"Orders", "New order", "Products", "Users", "Log out"}
@@ -38,6 +39,7 @@ type Model struct {
 	cursor   int
 	orders   ordersState
 	newOrder newOrderState
+	catalog  catalogState
 }
 
 // New builds the root model around an API client.
@@ -60,9 +62,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateOrders(msg)
 		case screenNewOrder:
 			return m.updateNewOrder(msg)
+		case screenCatalog:
+			return m.updateCatalog(msg)
 		}
 	case spinner.TickMsg:
-		if !m.loading && !m.orders.loading && !m.newOrder.loading {
+		if !m.loading && !m.orders.loading && !m.newOrder.loading && !m.catalog.loading {
 			return m, nil
 		}
 		var cmd tea.Cmd
@@ -84,11 +88,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleNewOrderProductsLoaded(msg)
 	case orderCreatedMsg:
 		return m.handleOrderCreated(msg)
+	case catalogLoadedMsg:
+		return m.handleCatalogLoaded(msg)
+	case productCreatedMsg:
+		return m.handleProductCreated(msg)
 	}
 
 	switch {
 	case m.screen == screenLogin && !m.loading:
 		return m.updateLogin(msg)
+	case m.screen == screenCatalog && m.catalog.form != nil:
+		return m.updateProductForm(msg)
+	case m.screen == screenCatalog && m.catalog.typing:
+		var cmd tea.Cmd
+		m.catalog.input, cmd = m.catalog.input.Update(msg)
+		return m, cmd
 	case m.screen == screenOrders && m.orders.form != nil:
 		return m.updateStatusForm(msg)
 	case m.screen == screenNewOrder && m.newOrder.form != nil:
@@ -116,6 +130,8 @@ func (m Model) View() tea.View {
 		body = m.ordersView()
 	case screenNewOrder:
 		body = m.newOrderView()
+	case screenCatalog:
+		body = m.catalogView()
 	}
 	v := tea.NewView(ui.TitleStyle.Render("Shell Shop - Administration") + "\n\n" + body + "\n")
 	v.AltScreen = true
@@ -144,6 +160,8 @@ func (m Model) updateMenu(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m.openOrders()
 		case "New order":
 			return m.openNewOrder()
+		case "Products":
+			return m.openCatalog()
 		}
 		m.notice = menuItems[m.cursor] + " is not available yet."
 	}
