@@ -117,7 +117,7 @@ func (m Model) ordersView() string {
 	var b strings.Builder
 
 	if o.detail != nil {
-		return renderOrder(*o.detail) + "\n" + ui.HelpStyle.Render("esc: back to the list")
+		return ui.RenderOrder(*o.detail) + "\n" + ui.HelpStyle.Render("esc: back to the list")
 	}
 
 	b.WriteString(ui.TitleStyle.Render("Orders") + "\n\n")
@@ -130,7 +130,7 @@ func (m Model) ordersView() string {
 		start, end := ui.Window(o.cursor, len(o.items), visibleOrders)
 		for i := start; i < end; i++ {
 			it := o.items[i]
-			line := fmt.Sprintf("%-12s %-22s %12s  %s", it.BusinessID, it.Status, ui.Euros(it.TotalTTCCents), it.CreatedAt.Local().Format(timeLayout))
+			line := fmt.Sprintf("%-12s %-22s %12s  %s", it.BusinessID, it.Status, ui.Euros(it.TotalTTCCents), it.CreatedAt.Local().Format(ui.TimeLayout))
 			if i == o.cursor {
 				b.WriteString(ui.SelectedStyle.Render("> "+line) + "\n")
 			} else {

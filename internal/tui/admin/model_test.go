@@ -200,8 +200,9 @@ func TestLogoutStillLeavesWhenTheServerIsUnreachable(t *testing.T) {
 
 func TestUnbuiltEntriesSayTheyAreNotAvailable(t *testing.T) {
 	m, _, _ := loggedInAsAdmin(t)
+	m = uitest.Press(m, "down")
 	m = uitest.Press(m, "enter")
-	if !strings.Contains(uitest.Content(m), "Orders is not available yet.") {
+	if !strings.Contains(uitest.Content(m), "Products is not available yet.") {
 		t.Errorf("view:\n%s", uitest.Content(m))
 	}
 }

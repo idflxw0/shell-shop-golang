@@ -111,6 +111,6 @@ func (m Model) paymentView() string {
 }
 
 func (m Model) receiptView() string {
-	return ui.TitleStyle.Render("Payment accepted") + "\n\n" + renderOrder(m.payment.order) +
+	return ui.TitleStyle.Render("Payment accepted") + "\n\n" + ui.RenderOrder(m.payment.order) +
 		"\n" + ui.HelpStyle.Render("enter: back to the menu  q: quit")
 }

@@ -20,6 +20,7 @@ type screen int
 const (
 	screenLogin screen = iota
 	screenMenu
+	screenOrders
 )
 
 var menuItems = []string{"Orders", "Products", "Users", "Log out"}
@@ -34,6 +35,7 @@ type Model struct {
 	err     string
 	notice  string
 	cursor  int
+	orders  ordersState
 }
 
 // New builds the root model around an API client.
@@ -49,11 +51,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
-		if m.screen == screenMenu {
+		switch m.screen {
+		case screenMenu:
 			return m.updateMenu(msg)
+		case screenOrders:
+			return m.updateOrders(msg)
 		}
 	case spinner.TickMsg:
-		if !m.loading {
+		if !m.loading && !m.orders.loading {
 			return m, nil
 		}
 		var cmd tea.Cmd
@@ -63,9 +68,23 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleLogin(msg)
 	case logoutDoneMsg:
 		return m.handleLogout()
+	case ordersLoadedMsg:
+		return m.handleOrdersLoaded(msg)
+	case orderLoadedMsg:
+		return m.handleOrderLoaded(msg)
+	case statusChangedMsg:
+		return m.handleStatusChanged(msg)
 	}
-	if m.screen == screenLogin && !m.loading {
+
+	switch {
+	case m.screen == screenLogin && !m.loading:
 		return m.updateLogin(msg)
+	case m.screen == screenOrders && m.orders.form != nil:
+		return m.updateStatusForm(msg)
+	case m.screen == screenOrders && m.orders.typing:
+		var cmd tea.Cmd
+		m.orders.input, cmd = m.orders.input.Update(msg)
+		return m, cmd
 	}
 	return m, nil
 }
@@ -77,6 +96,8 @@ func (m Model) View() tea.View {
 		body = m.loginView()
 	case screenMenu:
 		body = m.menuView()
+	case screenOrders:
+		body = m.ordersView()
 	}
 	v := tea.NewView(ui.TitleStyle.Render("Shell Shop - Administration") + "\n\n" + body + "\n")
 	v.AltScreen = true
@@ -98,8 +119,11 @@ func (m Model) updateMenu(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.cursor++
 		}
 	case "enter":
-		if menuItems[m.cursor] == "Log out" {
+		switch menuItems[m.cursor] {
+		case "Log out":
 			return m, logoutCmd(m.api)
+		case "Orders":
+			return m.openOrders()
 		}
 		m.notice = menuItems[m.cursor] + " is not available yet."
 	}
