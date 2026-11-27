@@ -175,7 +175,7 @@ func TestQuitKeys(t *testing.T) {
 
 func TestLogoutClosesTheSessionAndShowsTheLoginForm(t *testing.T) {
 	m, f, api := loggedInAsAdmin(t)
-	for i := 0; i < 3; i++ {
+	for i := 0; i < len(menuItems)-1; i++ {
 		m = uitest.Press(m, "down")
 	}
 	m = uitest.Press(m, "enter")
@@ -191,7 +191,7 @@ func TestLogoutStillLeavesWhenTheServerIsUnreachable(t *testing.T) {
 	api := apiclient.New("http://127.0.0.1:1")
 	api.SetToken("tok")
 	m := New(api)
-	m.screen, m.cursor = screenMenu, 3
+	m.screen, m.cursor = screenMenu, len(menuItems)-1
 	next := uitest.Press(m, "enter")
 	if next.(Model).screen != screenLogin || api.Token() != "" {
 		t.Errorf("the user must be logged out locally anyway")
@@ -200,6 +200,7 @@ func TestLogoutStillLeavesWhenTheServerIsUnreachable(t *testing.T) {
 
 func TestUnbuiltEntriesSayTheyAreNotAvailable(t *testing.T) {
 	m, _, _ := loggedInAsAdmin(t)
+	m = uitest.Press(m, "down")
 	m = uitest.Press(m, "down")
 	m = uitest.Press(m, "enter")
 	if !strings.Contains(uitest.Content(m), "Products is not available yet.") {

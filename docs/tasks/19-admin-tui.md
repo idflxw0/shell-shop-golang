@@ -1,6 +1,6 @@
 # Task 19 — Admin TUI
 
-**Priority:** 19 · **Owner:** Dev B · **Block:** 5 · **Status:** in progress (skeleton, login, menu and the orders screen done; create order, products and users to do)
+**Priority:** 19 · **Owner:** Dev B · **Block:** 5 · **Status:** in progress (skeleton, login, menu, orders and new order done; products and users to do)
 **Blocked by:** [Task 17](17-api-client-package.md), [Task 15](15-order-endpoints-client-and-admin.md), [Task 16](16-admin-user-management.md), [Task 11](11-product-endpoints.md)
 
 ## Goal
@@ -15,7 +15,7 @@ The full admin experience in `cmd/admin`, same stack as the client TUI, over `ap
 - [ ] Users: list (filter by email), create (huh form), edit role/confirmed, confirm, delete (with a confirm prompt)
 - [ ] Products: list, add (huh form: name, description, category, price HT in cents/€)
 - [x] Orders: list all (or by user), open detail, change status (select from the *allowed* next states + reason field when `annulé`) — `orders.go`: list with owner, `f` filters by user id (erase it to see everybody), Enter opens the detail (shared `ui.RenderOrder` + customer id), `s` opens a form offering only `domain.AllowedTransitions(current)` and a reason field (a hidden second group, shown only for `annulé`); the list line is updated without a reload; a finished order says it cannot change; errors (including the 409 conflict) show in the banner ✅ 2026-11-26
-- [ ] Orders: create an order for a user (pick user + add product lines)
+- [x] Orders: create an order for a user (pick user + add product lines) — `neworder.go`, menu entry "New order": 3 steps. 1/3 customer (list of users, `/` searches with `?q=`), 2/3 products (`/` searches, Enter or `a` adds one, `-` removes one, a line is capped at 99, `c` continues, the lines are kept when going back), 3/3 confirm (starting status = every non-final status, default `en attente`; Enter creates). Then the new order is shown with `ui.RenderOrder`; a server error shows in the banner and the form stays so it can be retried ✅ 2026-11-27
 - [ ] lipgloss styling consistent with the client TUI; spinner + error banners
 - [x] `cmd/admin/main.go`: `flag -api`, run ✅ 2026-11-26
 
@@ -33,4 +33,5 @@ The full admin experience in `cmd/admin`, same stack as the client TUI, over `ap
 - 2026-11-26: the menu lists Orders / Products / Users / Log out; the three screens say "... is not available yet." until built (temporary, remove when the last one lands). Checked in tmux: a customer is refused with a banner, the admin reaches the menu, logout returns to the login form.
 - 2026-11-26: API gap closed. Correction of an earlier note: an admin could already read any order (`GET /orders/{id}`); only the list was missing. Added `GET /admin/orders` (`?user_id=` optional) through all layers: `OrderRepository.ListAll(ctx, *int64)`, `OrderAdminService.List`, `OrderHandler.ListAll`, route, `apiclient.AdminListOrders`; `OrderSummary` now has `user_id`. Tests: repository (real DB), service, handler (200, filter, 400, 403, 500) and client. Checked live as admin: list, filter, bad filter.
 - 2026-11-26: `renderOrder` moved to `ui.RenderOrder` (shared by the client receipt, the client order detail and the admin detail). Checked in tmux with a throwaway customer and an order created for them: list, filter, detail, en attente -> payé -> annulé (empty reason refused), then a cancelled order refuses `s`; rows deleted by id afterwards.
+- 2026-11-27: new order checked in tmux (throwaway customer found by search, 2 products with a duplicate add, status payé): the order in the database had the same total (5880) and 2 lines as the screen estimated; rows deleted by id. Mutation check on the tests (cap and quantity mapping broken on purpose) made exactly the two relevant tests fail.
 

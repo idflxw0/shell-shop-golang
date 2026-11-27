@@ -21,21 +21,23 @@ const (
 	screenLogin screen = iota
 	screenMenu
 	screenOrders
+	screenNewOrder
 )
 
-var menuItems = []string{"Orders", "Products", "Users", "Log out"}
+var menuItems = []string{"Orders", "New order", "Products", "Users", "Log out"}
 
 // Model is the root model of the admin app.
 type Model struct {
-	api     *apiclient.Client
-	screen  screen
-	form    *huh.Form
-	spinner spinner.Model
-	loading bool
-	err     string
-	notice  string
-	cursor  int
-	orders  ordersState
+	api      *apiclient.Client
+	screen   screen
+	form     *huh.Form
+	spinner  spinner.Model
+	loading  bool
+	err      string
+	notice   string
+	cursor   int
+	orders   ordersState
+	newOrder newOrderState
 }
 
 // New builds the root model around an API client.
@@ -56,9 +58,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateMenu(msg)
 		case screenOrders:
 			return m.updateOrders(msg)
+		case screenNewOrder:
+			return m.updateNewOrder(msg)
 		}
 	case spinner.TickMsg:
-		if !m.loading && !m.orders.loading {
+		if !m.loading && !m.orders.loading && !m.newOrder.loading {
 			return m, nil
 		}
 		var cmd tea.Cmd
@@ -74,6 +78,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleOrderLoaded(msg)
 	case statusChangedMsg:
 		return m.handleStatusChanged(msg)
+	case usersLoadedMsg:
+		return m.handleUsersLoaded(msg)
+	case productsLoadedMsg:
+		return m.handleNewOrderProductsLoaded(msg)
+	case orderCreatedMsg:
+		return m.handleOrderCreated(msg)
 	}
 
 	switch {
@@ -81,6 +91,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updateLogin(msg)
 	case m.screen == screenOrders && m.orders.form != nil:
 		return m.updateStatusForm(msg)
+	case m.screen == screenNewOrder && m.newOrder.form != nil:
+		return m.updateConfirmForm(msg)
+	case m.screen == screenNewOrder && m.newOrder.typing:
+		var cmd tea.Cmd
+		m.newOrder.input, cmd = m.newOrder.input.Update(msg)
+		return m, cmd
 	case m.screen == screenOrders && m.orders.typing:
 		var cmd tea.Cmd
 		m.orders.input, cmd = m.orders.input.Update(msg)
@@ -98,6 +114,8 @@ func (m Model) View() tea.View {
 		body = m.menuView()
 	case screenOrders:
 		body = m.ordersView()
+	case screenNewOrder:
+		body = m.newOrderView()
 	}
 	v := tea.NewView(ui.TitleStyle.Render("Shell Shop - Administration") + "\n\n" + body + "\n")
 	v.AltScreen = true
@@ -124,6 +142,8 @@ func (m Model) updateMenu(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, logoutCmd(m.api)
 		case "Orders":
 			return m.openOrders()
+		case "New order":
+			return m.openNewOrder()
 		}
 		m.notice = menuItems[m.cursor] + " is not available yet."
 	}
