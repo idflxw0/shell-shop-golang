@@ -1,184 +1,500 @@
 # Shell Shop
 
-A command-line e-commerce platform written in Go. Customers browse, search, fill a cart, pay and follow their orders; administrators manage orders, products and users. Both applications are terminal UIs built with [Charmbracelet](https://charm.land) (bubbletea, bubbles, huh, lipgloss), and both are also reachable over **SSH**.
+Plateforme e-commerce en ligne de commande, écrite en Go. Les clients parcourent le catalogue, remplissent un panier, paient et suivent leurs commandes ; les administrateurs gèrent les commandes, les produits et les utilisateurs. Les deux applications sont des interfaces terminal (TUI) construites avec [Charmbracelet](https://charm.land) (bubbletea, bubbles, huh, lipgloss) et sont aussi accessibles en **SSH**.
 
 ```
  terminal            terminal             ssh -p 2222        ssh -p 2223
- cmd/client          cmd/admin            (client app)       (admin app)
+ cmd/client          cmd/admin            (appli client)     (appli admin)
      \                  |                      |                  /
       \                 |                      |                 /
        +----------------+----------+-----------+----------------+
-                                    |   internal/apiclient (typed HTTP client)
+                                    |   internal/apiclient (client HTTP typé)
                                     v
-                         HTTP API  (net/http, no framework)
+                         API HTTP  (net/http, sans framework)
                                     |
                          service -> domain <- repository
                                     |
                               PostgreSQL (database/sql)
 ```
 
-The API server is the **only** process that touches the database. Both TUIs, in the terminal or over SSH, go through it.
+Le serveur API est le **seul** processus qui touche la base de données. Les deux TUI, dans un terminal ou en SSH, passent par lui.
 
-## What it does
+## Sommaire
 
-| Area | Features |
+1. [Fonctionnalités](#fonctionnalités)
+2. [Aperçu](#aperçu)
+3. [Prérequis](#prérequis)
+4. [Démarrage](#démarrage)
+5. [Architecture](#architecture)
+6. [Tests](#tests)
+7. [Commandes make](#commandes-make)
+8. [Configuration et ports](#configuration-et-ports)
+9. [Choix de conception](#choix-de-conception)
+10. [Dépannage](#dépannage)
+
+## Fonctionnalités
+
+| Domaine | Fonctionnalités |
 |---|---|
-| Account | Register, confirm with a one-time 6-digit code (15 min), log in / out, reset a forgotten password |
-| Catalog | Search by name, description, category or price (HT or TTC) |
-| Cart | Add, change quantity, remove; total TTC; shipping is always free; one cart per account (`BSK-…` id) |
-| Payment | Card number, expiry, CVC (no payment provider); creates a `CMD-…` order from a snapshot of the cart |
-| Orders | History with status and date, detail with lines and status history |
-| Admin: orders | List all orders (filter by customer), change status along the allowed transitions (a reason is required to cancel), create an order for a customer |
-| Admin: products | List, search, add (`PDT-…` id) |
-| Admin: users | List, search, create, edit, confirm, delete |
-| SSH | The client app on port 2222 and the admin app on port 2223, with every feature |
+| Compte | Inscription, confirmation par code à 6 chiffres (valable 15 min), connexion / déconnexion, mot de passe oublié |
+| Catalogue | Recherche par nom, description, catégorie ou prix (HT ou TTC) |
+| Panier | Ajouter, changer la quantité, retirer ; total TTC ; livraison toujours gratuite ; un panier par compte (identifiant `BSK-…`) |
+| Paiement | Numéro de carte, expiration, CVC (pas de prestataire de paiement) ; crée une commande `CMD-…` à partir d'une copie figée du panier |
+| Commandes | Historique avec statut et date, détail avec lignes et historique des statuts |
+| Admin : commandes | Lister toutes les commandes (filtre par client), changer le statut selon les transitions autorisées (un motif est obligatoire pour annuler), créer une commande pour un client |
+| Admin : produits | Lister, rechercher, ajouter (identifiant `PDT-…`) |
+| Admin : utilisateurs | Lister, rechercher, créer, modifier, confirmer, supprimer |
+| SSH | L'appli client sur le port 2222 et l'appli admin sur le port 2223, avec toutes les fonctionnalités |
 
-Order statuses: `en attente` → `payé` → `en cours de livraison` → `livré`; `annulé` (with a reason) is reachable from any status that is not final. Prices are stored in cents without VAT; the price with VAT (TTC) is `round(HT × 1.20)`.
+Statuts d'une commande : `en attente` → `payé` → `en cours de livraison` → `livré` ; `annulé` (avec un motif) est possible depuis tout statut non final. Les prix sont stockés en centimes hors taxes ; le prix TTC vaut `arrondi(HT × 1,20)`.
 
-## Requirements
+## Aperçu
 
-**Docker** (with Compose) and **make**. Go is not needed on your machine: every Go command runs in the `go` container.
+Captures réelles des applications, prises en SSH (`ssh -p 2222 localhost` pour le client, `ssh -p 2223 localhost` pour l'admin). L'interface est en anglais.
 
-## Getting started
+### Application client
 
-```sh
-cp .env.example .env     # then change the passwords in it
-make up                  # starts go + database + mailpit
-make seed                # creates the administrator and the demo products
-make run-server          # terminal 1: the HTTP API and the two SSH servers
+Accueil, puis connexion :
+
+```text
+Shell Shop
+
+Welcome. What would you like to do?
+
+> Log in
+  Create an account
+  Confirm my account
+  Forgot my password
+  Quit
+
+up/down: move  enter: select  q: quit
 ```
 
-Then, in other terminals, use the apps:
+Création d'un compte (le code de confirmation arrive par e-mail, visible dans Mailpit) :
 
-```sh
-make run-client          # the customer app
-make run-admin           # the administrator app
+```text
+Shell Shop
+
+Create an account
+
+┃ Email
+┃ >
+
+  Username
+  >
+
+  First name
+  >
+
+  Last name
+  >
+
+  Password
+  >
+
+  Repeat the password
+  >
+
+enter: next  up: previous field  esc: back
 ```
 
-or over SSH (the apps ask for their own login, SSH does not authenticate anybody):
+Catalogue, avec ajout au panier (`a`) :
 
-```sh
-ssh -p 2222 localhost    # the customer app
-ssh -p 2223 localhost    # the administrator app
+```text
+Shell Shop
+
+Products
+
+Search: name, category, description or a price in cents
+
+  404 socks                    Clothing        14,40 €
+  Desk mat                     Accessories     30,00 €
+  Mechanical keyboard          Hardware       100,00 €
+> Monitor arm                  Hardware        78,00 €
+  Raspberry Pi 5 kit           Hardware       114,00 €
+  Shell scripting notebook     Books            9,60 €
+  Terminal sticker pack        Accessories      6,00 €
+  The Go Programming Language  Books           45,60 €
+  USB-C cable                  Hardware        12,00 €
+  git commit mug               Accessories     18,00 €
+
+PDT-S9P388  Gas-spring arm for screens up to 32 inches
+
+Added Monitor arm. Cart: 3 item(s), 122,40 €.
+
+/: search  up/down: move  a: add to cart  esc: back
 ```
 
-If your SSH client complains that the host key changed after a restart, remove the old entry (`ssh-keygen -R "[localhost]:2222"`), or connect with `-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null`.
+Panier, puis paiement :
 
-**Accounts.** The administrator is `ADMIN_EMAIL` / `ADMIN_PASSWORD` from your `.env`. A customer registers from the client app: the confirmation code is sent by email, and the development mail server **Mailpit** shows every message at <http://localhost:8026>.
+```text
+Shell Shop
 
-**Test card.** There is no payment provider. Any card number of 13 to 19 digits with a future expiry date and a 3 or 4 digit CVC is accepted, for example `4111 1111 1111 1111`, `12 / 2030`, `123`. The card details are checked and discarded: they are never stored or logged.
+Cart  BSK-QBPB21
 
-### Keys
+> 404 socks                      1 x    14,40 €      14,40 €
+  Desk mat                       1 x    30,00 €      30,00 €
+  Monitor arm                    1 x    78,00 €      78,00 €
 
-| Screen | Keys |
+Total: 122,40 €
+
+up/down: move  +/-: quantity  d: remove  p: pay  esc: back
+```
+
+```text
+Shell Shop
+
+Payment
+
+Total to pay: 122,40 €
+
+┃ Card number
+┃ >
+
+  Expiry month (MM)
+  >
+
+  Expiry year (YYYY)
+  >
+
+  CVC
+  >
+
+enter: next  up: previous field  esc: back to the cart  ctrl+c: quit
+```
+
+Reçu, puis historique des commandes :
+
+```text
+Shell Shop
+
+Payment accepted
+
+Order CMD-0N1J0Y  payé
+Placed 2026-11-28 17:48  from basket BSK-QBPB21
+
+  404 socks                      1 x    14,40 €      14,40 €
+  Desk mat                       1 x    30,00 €      30,00 €
+  Monitor arm                    1 x    78,00 €      78,00 €
+
+Total: 122,40 €
+
+History
+  2026-11-28 17:48  payé
+
+enter: back to the menu  q: quit
+```
+
+```text
+Shell Shop
+
+Orders
+
+> CMD-0N1J0Y   payé                       122,40 €  2026-11-28 17:48
+
+up/down: move  enter: details  esc: back
+```
+
+### Application administrateur
+
+Menu, puis liste de toutes les commandes :
+
+```text
+Shell Shop - Administration
+
+What would you like to manage?
+
+> Orders
+  New order
+  Products
+  Users
+  Log out
+
+up/down: move  enter: select  q: quit
+```
+
+```text
+Shell Shop - Administration
+
+Orders
+
+> CMD-0N1J0Y   user 31    payé                       122,40 €  2026-11-28 17:48
+  CMD-ZNXE11   user 25    payé                        57,60 €  2026-11-26 18:45
+  CMD-5B67PW   user 12    payé                        86,40 €  2026-11-26 18:26
+
+up/down: move  enter: details  f: filter by user  esc: back
+```
+
+Détail d'une commande, puis changement de statut (seules les transitions autorisées sont proposées) :
+
+```text
+Shell Shop - Administration
+
+Order CMD-0N1J0Y  payé
+Placed 2026-11-28 17:48  from basket BSK-QBPB21
+
+  404 socks                      1 x    14,40 €      14,40 €
+  Desk mat                       1 x    30,00 €      30,00 €
+  Monitor arm                    1 x    78,00 €      78,00 €
+
+Total: 122,40 €
+
+History
+  2026-11-28 17:48  payé
+Customer id 31
+
+s: change the status  esc: back to the list
+```
+
+```text
+Shell Shop - Administration
+
+Change the status of CMD-0N1J0Y  (now: payé)
+
+┃ Move the order to
+┃ > en cours de livraison
+┃   annulé
+enter: next  esc: cancel
+```
+
+Produits (prix HT et TTC) :
+
+```text
+Shell Shop - Administration
+
+Products
+
+Search: name, category, description or a price in cents
+
+> PDT-W3VXMM  404 socks                  Clothing        12,00 €    14,40 €
+  PDT-GSQSG8  Desk mat                   Accessories     25,00 €    30,00 €
+  PDT-SF8X26  Mechanical keyboard        Hardware        83,33 €   100,00 €
+  PDT-S9P388  Monitor arm                Hardware        65,00 €    78,00 €
+  PDT-T9N0T8  Raspberry Pi 5 kit         Hardware        95,00 €   114,00 €
+  PDT-T5910A  Shell scripting notebook   Books            8,00 €     9,60 €
+  PDT-4QRP2F  Terminal sticker pack      Accessories      5,00 €     6,00 €
+  PDT-HKDH6F  The Go Programming Langua… Books           38,00 €    45,60 €
+
+HT and TTC (with VAT). Socks not found, so you wear these instead
+
+/: search  up/down: move  n: new product  esc: back
+```
+
+## Prérequis
+
+**Docker** (avec Compose) et **make**. Go n'est pas nécessaire sur votre machine : chaque commande Go s'exécute dans le conteneur `go`.
+
+## Démarrage
+
+```sh
+cp .env.example .env     # puis changez les mots de passe
+make up                  # démarre go + base de données + mailpit
+make seed                # crée l'administrateur et les produits de démonstration
+make run-server          # terminal 1 : l'API HTTP et les deux serveurs SSH
+```
+
+Puis, dans d'autres terminaux, lancez les applications :
+
+```sh
+make run-client          # l'application client
+make run-admin           # l'application administrateur
+```
+
+ou en SSH (les applications demandent leur propre connexion, SSH n'authentifie personne) :
+
+```sh
+ssh -p 2222 localhost    # l'application client
+ssh -p 2223 localhost    # l'application administrateur
+```
+
+Si votre client SSH signale que la clé de l'hôte a changé après un redémarrage, supprimez l'ancienne entrée (`ssh-keygen -R "[localhost]:2222"`) ou connectez-vous avec `-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null`.
+
+**Comptes.** L'administrateur est `ADMIN_EMAIL` / `ADMIN_PASSWORD` de votre `.env`. Un client s'inscrit depuis l'application client : le code de confirmation est envoyé par e-mail et le serveur de messagerie de développement **Mailpit** affiche chaque message sur <http://localhost:8026>.
+
+**Carte de test.** Il n'y a pas de prestataire de paiement. Tout numéro de carte de 13 à 19 chiffres, avec une date d'expiration future et un CVC de 3 ou 4 chiffres, est accepté, par exemple `4111 1111 1111 1111`, `12 / 2030`, `123`. Les données de carte sont vérifiées puis jetées : elles ne sont jamais stockées ni écrites dans les journaux.
+
+### Touches
+
+| Écran | Touches |
 |---|---|
-| Menus and lists | `up` / `down` (or `k` / `j`), `enter` to choose, `esc` to go back, `q` to quit |
-| Forms | `enter` or `down` next field, `up` or `shift+tab` previous field, `esc` back |
-| Products (client) | `/` search, `a` add to the cart |
-| Cart | `+` / `-` quantity, `d` remove, `p` pay |
-| Admin orders | `f` filter by customer, `enter` detail, `s` change the status |
-| Admin products and users | `/` search, `n` new, `e` edit (users), `c` confirm (users), `d` delete (users) |
-| Anywhere | `ctrl+c` quits |
+| Menus et listes | `haut` / `bas` (ou `k` / `j`), `entrée` pour choisir, `échap` pour revenir, `q` pour quitter |
+| Formulaires | `entrée` ou `bas` champ suivant, `haut` ou `shift+tab` champ précédent, `échap` retour |
+| Produits (client) | `/` recherche, `a` ajouter au panier |
+| Panier | `+` / `-` quantité, `d` retirer, `p` payer |
+| Commandes (admin) | `f` filtrer par client, `entrée` détail, `s` changer le statut |
+| Produits et utilisateurs (admin) | `/` recherche, `n` nouveau, `e` modifier (utilisateurs), `c` confirmer (utilisateurs), `d` supprimer (utilisateurs) |
+| Partout | `ctrl+c` quitte |
 
-## Ports
+## Architecture
 
-| Host port | What |
-|---|---|
-| 8081 | HTTP API (container port 8080) |
-| 2222 / 2223 | SSH: client app / admin app |
-| 8026 | Mailpit web interface |
-| 1026 | Mailpit SMTP |
-| 5433 | PostgreSQL (container port 5432) |
+L'architecture est en couches, dans l'esprit de la « clean architecture » adaptée à Go. **Les imports ne vont que vers l'intérieur** : le domaine ne connaît rien du reste, les services ne connaissent ni HTTP ni SQL.
 
-If a port is already used on your machine, change the left-hand number in `compose.yaml`.
+### Les couches
 
-## Configuration
+```
+                       cmd/server   (câblage manuel : crée et relie tout)
+                            |
+        +-------------------+--------------------+
+        |                                        |
+ internal/handler                      internal/repository
+ HTTP : routes, middleware, DTO        SQL : database/sql, migrations
+        |                                        |
+        v                                        |
+ internal/service                                |
+ cas d'usage (comptes, panier, commandes...)     |
+        |                                        |
+        +---------------> internal/domain <------+
+                          entités, règles métier, erreurs,
+                          interfaces des repositories
+                          (n'importe rien du projet)
+```
 
-Environment variables, read from `.env` (see `.env.example`):
+| Couche | Paquet | Peut importer | Ne doit jamais importer |
+|---|---|---|---|
+| Entités et contrats | `internal/domain` | la bibliothèque standard uniquement | un autre paquet du projet |
+| Cas d'usage | `internal/service` | `domain` | `handler`, `repository`, `net/http`, `database/sql` |
+| Livraison (HTTP) | `internal/handler` | `service`, `domain` | `repository`, `database/sql` |
+| Persistance | `internal/repository` | `domain` | `service`, `handler` |
+| Câblage | `cmd/server` | tout | rien |
 
-| Variable | Purpose | Default |
-|---|---|---|
-| `DATABASE_URL` | PostgreSQL DSN (required) | none |
-| `TEST_DATABASE_URL` | database used by the tests | none |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_DB_TEST` | read by Compose for the database service | see `.env.example` |
-| `LISTEN_ADDR` | address of the HTTP API | `:8080` |
-| `MAIL_PROVIDER` | `smtp` (Mailpit) or `log` (messages are printed in the server log, development only) | `smtp` |
-| `SMTP_ADDR`, `MAIL_FROM` | mail server and sender | `mailpit:1025`, `no-reply@shop.local` |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | administrator created by `make seed` | none |
-| `SSH_CLIENT_ADDR`, `SSH_ADMIN_ADDR` | SSH listen addresses | `:2222`, `:2223` |
-| `SSH_HOST_KEY_PATH` | SSH host key, created at the first start | `.ssh/shell_shop_ed25519` |
+### Le trajet d'une requête
 
-The `client` and `admin` programs take `-api <url>` (default `http://localhost:8080`, which is the server running in the same container).
+```
+TUI (terminal ou SSH)
+  └─ internal/apiclient        méthodes typées, jeton Bearer
+       └─ HTTP / JSON
+            └─ internal/handler     ServeMux → middleware (auth, admin) → handler → DTO
+                 └─ internal/service     cas d'usage
+                      └─ internal/domain      entités, règles, interfaces
+                           ▲
+                           └─ internal/repository     database/sql, implémente les interfaces du domaine
+                                └─ PostgreSQL
+```
+
+Exemple, « payer le panier » : le TUI appelle `apiclient.Pay` → `POST /cart/pay` → le middleware vérifie le jeton → `OrderHandler.Pay` décode le JSON → `OrderService.Pay` valide la carte, fige le panier en commande et appelle les repositories **dans une seule transaction** → le repository exécute le SQL → la réponse remonte en JSON, le TUI affiche le reçu.
+
+### Organisation du code
+
+```
+cmd/server          API HTTP, serveurs SSH, commande `seed`
+cmd/client          application client (terminal)
+cmd/admin           application administrateur (terminal)
+
+internal/domain     entités, règles métier, erreurs, interfaces des repositories (n'importe rien)
+internal/service    cas d'usage (comptes, catalogue, panier, commandes, administration des utilisateurs)
+internal/repository repositories database/sql, migrations (internal/repository/migrations)
+internal/handler    handlers HTTP, routes, middleware, structures requête / réponse (un dto_*.go par fonctionnalité)
+internal/auth       hachage des mots de passe, jetons de session, codes de vérification
+internal/mail       envoi d'e-mails (SMTP / journal)
+internal/id         identifiants métier (PDT-, BSK-, CMD-)
+internal/config     lecture de la configuration (variables d'environnement)
+internal/apiclient  client HTTP typé utilisé par les deux applications
+internal/tui        modèles bubbletea : client, admin, ui (styles partagés), uitest (outil de test)
+internal/ssh        serveurs SSH wish qui hébergent les deux applications
+
+postgres/           script qui crée la base de test
+docs/               documentation détaillée et liste des tâches
+```
+
+### Règles à retenir
+
+- **Les interfaces des repositories vivent dans `domain`.** En Go une interface est satisfaite implicitement : `repository` les implémente sans rien importer de plus, et la dépendance pointe vers l'intérieur.
+- **Chaque handler déclare la petite interface de service dont il a besoin.** Les tests de handlers passent un faux service ; le vrai `*service.AuthService` la satisfait.
+- **Le câblage est manuel** dans `cmd/server/main.go` : `repository.NewUserRepo(db)` → `service.NewAuthService(repo)` → `handler.NewAuthHandler(svc)`. Pas de conteneur d'injection.
+- **Les DTO** (avec les balises `json`) sont dans `handler`, un fichier par fonctionnalité ; les entités du `domain` n'ont pas de balises. Le handler convertit DTO ⇄ domaine.
+- **Les erreurs** : `domain` définit des erreurs sentinelles (`ErrNotFound`, `ErrEmailTaken`...). `repository` traduit les erreurs SQL vers elles ; `handler` les traduit en codes HTTP.
+- **`context.Context`** est le premier paramètre de chaque méthode de service et de repository.
+- Le SQL n'existe que dans `repository`, le HTTP que dans `handler`, les règles métier que dans `domain` et `service`.
+
+### Les TUI et le SSH
+
+Chaque application est un modèle bubbletea (`Init` / `Update` / `View`). Un appel à l'API est une commande (`tea.Cmd`) qui renvoie un message au modèle ; l'interface ne se bloque donc jamais. Les deux TUI parlent à l'API uniquement par `internal/apiclient`.
+
+Le serveur SSH ([wish](https://github.com/charmbracelet/wish), `internal/ssh`) lance la même application bubbletea dans la session SSH :
+
+- le port **2222** héberge `internal/tui/client`, le port **2223** héberge `internal/tui/admin` ;
+- SSH n'est qu'un transport : l'écran de connexion de l'application est la vraie porte ;
+- **un client API par session** : deux personnes connectées en même temps ne partagent jamais une connexion. Quand l'application se termine (quitter, terminal fermé, connexion coupée), le jeton de la session est révoqué ;
+- la clé d'hôte est créée au premier démarrage dans `SSH_HOST_KEY_PATH` et réutilisée ensuite.
+
+Détails et raisons : [docs/03-architecture.md](docs/03-architecture.md).
 
 ## Tests
 
 ```sh
-make test       # go test ./... in the container
-make cover      # with coverage
-make vet        # static checks
+make test       # go test ./... dans le conteneur
+make cover      # avec la couverture
+make vet        # analyse statique
 ```
 
-The repository tests run against a separate database (`TEST_DATABASE_URL`, created by `postgres/init-db.sh`), so the development data is never touched. The TUIs are tested without a terminal (`internal/tui/uitest`), and the SSH servers over real SSH connections (`internal/ssh`).
+Les tests des repositories utilisent une base séparée (`TEST_DATABASE_URL`, créée par `postgres/init-db.sh`) : les données de développement ne sont jamais touchées. Les TUI sont testés sans terminal (`internal/tui/uitest`) et les serveurs SSH par de vraies connexions SSH (`internal/ssh`).
 
-## Make targets
+## Commandes make
 
-| Target | Description |
+| Cible | Description |
 |---|---|
-| `make up` / `make down` | Start / stop the compose services (database data is kept) |
-| `make ps` / `make logs` | Container status / follow logs (`SERVICE=go` to target one) |
-| `make sh` | Shell inside the `go` container |
-| `make fmt` / `make vet` | Format / static checks |
-| `make test` / `make cover` | Run the tests / with coverage |
-| `make build` / `make tidy` | Compile all packages / sync `go.mod` |
-| `make run-server` | Run the HTTP API and the SSH servers |
-| `make seed` | Create the administrator and the demo products (safe to run again) |
-| `make run-client` / `make run-admin` | Run the client / admin app |
-| `make db` / `make db-query SQL="…"` | `psql` on the development database / run one query |
-| `make db-reset` | Wipe the development database (development only) |
-| `make dist` | Build the delivery archive `shell-shop.zip` |
+| `make up` / `make down` | Démarre / arrête les services compose (les données de la base sont conservées) |
+| `make ps` / `make logs` | État des conteneurs / suivre les journaux (`SERVICE=go` pour en cibler un) |
+| `make sh` | Shell dans le conteneur `go` |
+| `make fmt` / `make vet` | Formater / analyse statique |
+| `make test` / `make cover` | Lancer les tests / avec couverture |
+| `make build` / `make tidy` | Compiler tous les paquets / synchroniser `go.mod` |
+| `make run-server` | Lancer l'API HTTP et les serveurs SSH |
+| `make seed` | Créer l'administrateur et les produits de démonstration (sans danger si relancé) |
+| `make run-client` / `make run-admin` | Lancer l'application client / admin |
+| `make db` / `make db-query SQL="…"` | `psql` sur la base de développement / exécuter une requête |
+| `make db-reset` | Effacer la base de développement (développement uniquement) |
+| `make dist` | Construire l'archive de livraison `shell-shop.zip` |
 
-Anything else: `make go ARGS="test ./internal/repository"`.
+Toute autre commande : `make go ARGS="test ./internal/repository"`.
 
-## Code layout
+## Configuration et ports
 
-```
-cmd/server          HTTP API, SSH servers, `seed` command
-cmd/client          customer app (terminal)
-cmd/admin           administrator app (terminal)
+Variables d'environnement lues depuis `.env` (voir `.env.example`) :
 
-internal/domain     entities, business rules, errors and the interfaces of the repositories (imports nothing)
-internal/service    use cases (accounts, catalog, cart, orders, user administration)
-internal/repository database/sql repositories, migrations (internal/repository/migrations)
-internal/handler    HTTP handlers, routes, middleware, request / response structs (one dto_*.go per feature)
-internal/auth       password hashing, session tokens, verification codes
-internal/mail       mail sending (SMTP / log)
-internal/id         business ids (PDT-, BSK-, CMD-)
-internal/apiclient  typed HTTP client used by both apps
-internal/tui        bubbletea models: client, admin, ui (shared styles), uitest (test harness)
-internal/ssh        wish SSH servers hosting the two apps
-```
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `DATABASE_URL` | DSN PostgreSQL (obligatoire) | aucun |
+| `TEST_DATABASE_URL` | base utilisée par les tests | aucun |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_DB_TEST` | lues par Compose pour le service de base de données | voir `.env.example` |
+| `LISTEN_ADDR` | adresse de l'API HTTP | `:8080` |
+| `MAIL_PROVIDER` | `smtp` (Mailpit) ou `log` (messages écrits dans le journal du serveur, développement uniquement) | `smtp` |
+| `SMTP_ADDR`, `MAIL_FROM` | serveur de messagerie et expéditeur | `mailpit:1025`, `no-reply@shop.local` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | administrateur créé par `make seed` | aucun |
+| `SSH_CLIENT_ADDR`, `SSH_ADMIN_ADDR` | adresses d'écoute SSH | `:2222`, `:2223` |
+| `SSH_HOST_KEY_PATH` | clé d'hôte SSH, créée au premier démarrage | `.ssh/shell_shop_ed25519` |
 
-Imports only point inward: `handler` and `repository` depend on `service` / `domain`, never the other way round. The repository interfaces live in `domain`; each handler declares the small service interface it needs. See [docs/03-architecture.md](docs/03-architecture.md).
+Les programmes `client` et `admin` acceptent `-api <url>` (défaut `http://localhost:8080`, c'est-à-dire le serveur qui tourne dans le même conteneur).
 
-## Design choices worth knowing
+| Port de la machine | Service |
+|---|---|
+| 8081 | API HTTP (port 8080 du conteneur) |
+| 2222 / 2223 | SSH : application client / application admin |
+| 8026 | Interface web de Mailpit |
+| 1026 | SMTP de Mailpit |
+| 5433 | PostgreSQL (port 5432 du conteneur) |
 
-- **Passwords** are hashed with PBKDF2 and a per-user salt; comparisons are constant-time.
-- **Sessions** are opaque random tokens; only their SHA-256 hash is stored. Logging out, or a password reset, ends the sessions.
-- **Confirmation and reset codes** are random, valid 15 minutes, stored hashed, and never written to the server log. Login, "forgot password" and "resend code" never reveal whether an email has an account.
-- **Money** is integer cents. An order is an immutable **snapshot** of the cart at payment time (name and prices as they were), so later changes to a product never rewrite history. Payment, order creation and emptying the cart happen in one database transaction.
-- **Card data** is validated then discarded: never stored, never logged, never echoed in an error.
-- **Authorisation:** another user's order answers 404, not 403. An administrator cannot delete or demote themselves, the last administrator is protected, and a user who has orders cannot be deleted.
-- **SSH** is only a transport. Each SSH session gets its own API client, and its token is revoked when the app ends.
+Si un port est déjà utilisé sur votre machine, changez le numéro de gauche dans `compose.yaml`.
 
-All decisions and their reasons are in [docs/02-decisions.md](docs/02-decisions.md).
+## Choix de conception
+
+- **Mots de passe** : hachés avec PBKDF2 et un sel par utilisateur ; comparaisons en temps constant.
+- **Sessions** : jetons aléatoires opaques ; seule leur empreinte SHA-256 est stockée. La déconnexion, ou une réinitialisation du mot de passe, termine les sessions.
+- **Codes de confirmation et de réinitialisation** : aléatoires, valables 15 minutes, stockés hachés et jamais écrits dans le journal du serveur. La connexion, « mot de passe oublié » et « renvoyer le code » ne révèlent jamais si une adresse e-mail a un compte.
+- **Argent** : des centimes entiers. Une commande est une **copie figée** du panier au moment du paiement (nom et prix tels qu'ils étaient) : modifier un produit plus tard ne réécrit pas l'historique. Le paiement, la création de la commande et le vidage du panier se font dans une seule transaction.
+- **Carte bancaire** : validée puis jetée, jamais stockée, jamais écrite dans les journaux, jamais répétée dans une erreur.
+- **Autorisations** : la commande d'un autre utilisateur répond 404, pas 403. Un administrateur ne peut ni se supprimer ni se rétrograder, le dernier administrateur est protégé, et un utilisateur qui a des commandes ne peut pas être supprimé.
+- **SSH** : simple transport. Chaque session SSH a son propre client API, dont le jeton est révoqué à la fin de l'application.
+
+Toutes les décisions et leurs raisons : [docs/02-decisions.md](docs/02-decisions.md).
 
 ## Documentation
 
-[`docs/`](docs/README.md): overview, decisions, architecture, domain model, API contract, database schema, and the numbered task list that the project was built from.
+[`docs/`](docs/README.md) (en anglais) : vue d'ensemble, décisions, architecture, modèle de domaine, contrat d'API, schéma de base de données, et liste numérotée des tâches qui ont servi à construire le projet.
 
-## Troubleshooting
+## Dépannage
 
-- **"address already in use"** when starting the server: another `make run-server` is still running (stop it), or another program uses 2222 / 2223 (see the ports above).
-- **The server cannot reach the database:** run `make ps`; the `database` service must be `healthy`. After a reboot, run `make up` again.
-- **No confirmation email:** open <http://localhost:8026>. In the client app, "Confirm my account" then `ctrl+r` asks for a new code.
-- **Start again from scratch:** `docker compose down -v` (this deletes the database of this project), then `make up` and `make seed`.
+- **« address already in use »** au démarrage du serveur : un autre `make run-server` tourne encore (arrêtez-le), ou un autre programme utilise 2222 / 2223 (voir les ports ci-dessus).
+- **Le serveur n'atteint pas la base de données** : lancez `make ps` ; le service `database` doit être `healthy`. Après un redémarrage de la machine, relancez `make up`.
+- **Pas d'e-mail de confirmation** : ouvrez <http://localhost:8026>. Dans l'application client, « Confirm my account » puis `ctrl+r` demande un nouveau code.
+- **Repartir de zéro** : `docker compose down -v` (supprime la base de données de ce projet), puis `make up` et `make seed`.
