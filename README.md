@@ -42,7 +42,7 @@ Le serveur API est le **seul** processus qui touche la base de données. Les deu
 | Paiement | Numéro de carte, expiration, CVC (pas de prestataire de paiement) ; crée une commande `CMD-…` à partir d'une copie figée du panier |
 | Commandes | Historique avec statut et date, détail avec lignes et historique des statuts |
 | Admin : commandes | Lister toutes les commandes (filtre par client), changer le statut selon les transitions autorisées (un motif est obligatoire pour annuler), créer une commande pour un client |
-| Admin : produits | Lister, rechercher, ajouter (identifiant `PDT-…`) |
+| Admin : produits | Lister, rechercher, ajouter (identifiant `PDT-…`) ; la catégorie se choisit dans une liste, avec une page pour en créer une nouvelle |
 | Admin : utilisateurs | Lister, rechercher, créer, modifier, confirmer, supprimer |
 | SSH | L'appli client sur le port 2222 et l'appli admin sur le port 2223, avec toutes les fonctionnalités |
 
@@ -280,6 +280,45 @@ Search: name, category, description or a price in cents
 HT and TTC (with VAT). Socks not found, so you wear these instead
 
 /: search  up/down: move  n: new product  esc: back
+```
+
+Nouveau produit : la catégorie se choisit dans une liste (les catégories déjà utilisées) ; « + New category... » ouvre une page à part pour en saisir une nouvelle, puis on revient au formulaire :
+
+```text
+Shell Shop - Administration
+
+New product
+
+  Name
+  > Desk lamp
+
+┃ Category
+┃   Accessories
+┃   Books
+┃   Clothing
+┃   Hardware
+┃ > + New category...
+
+  Description (optional)
+  >
+
+  Price HT in euros (the VAT is added by the server)
+  >
+
+enter: next  up: previous field  esc: cancel
+```
+
+```text
+Shell Shop - Administration
+
+New category
+
+A category exists as soon as a product uses it.
+
+┃ Name of the new category
+┃ >
+
+enter: use this category  esc: back to the product
 ```
 
 ## Prérequis

@@ -87,12 +87,38 @@ func catalogScreen(t *testing.T) (tea.Model, *catalogAPI) {
 	return uitest.Press(m, "enter"), f
 }
 
-// fillProduct answers the four questions of the new product form.
-func fillProduct(m tea.Model, name, category, description, price string) tea.Model {
-	for _, a := range []string{name, category, description} {
-		m = uitest.Type(m, a)
-		m = uitest.Press(m, "enter")
+// categoriesInUse are the categories of shopProducts, in the order of the list.
+var categoriesInUse = []string{"cables", "keyboards"}
+
+// pickCategory chooses one of the categories in use from the list of the product form.
+func pickCategory(m tea.Model, category string) tea.Model {
+	for i, c := range categoriesInUse {
+		if c == category {
+			for range i {
+				m = uitest.Press(m, "down")
+			}
+		}
 	}
+	return uitest.Press(m, "enter")
+}
+
+// openNewCategoryPage types a name, then goes down to "+ New category..." and chooses it.
+func openNewCategoryPage(m tea.Model, name string) tea.Model {
+	m = uitest.Type(m, name)
+	m = uitest.Press(m, "enter")
+	for range categoriesInUse {
+		m = uitest.Press(m, "down")
+	}
+	return uitest.Press(m, "enter")
+}
+
+// fillProduct answers the four questions of the new product form; the category is one in use.
+func fillProduct(m tea.Model, name, category, description, price string) tea.Model {
+	m = uitest.Type(m, name)
+	m = uitest.Press(m, "enter")
+	m = pickCategory(m, category)
+	m = uitest.Type(m, description)
+	m = uitest.Press(m, "enter")
 	m = uitest.Type(m, price)
 	return uitest.Press(m, "enter")
 }
@@ -143,12 +169,12 @@ func TestCreatingAProduct(t *testing.T) {
 	m = uitest.Press(m, "n")
 	expect(t, m, "New product", "Name", "Category", "Description (optional)", "Price HT in euros", "esc: cancel")
 
-	m = fillProduct(m, "Desk lamp", "Accessories", "Warm light", "12,50")
+	m = fillProduct(m, "Desk lamp", "cables", "Warm light", "12,50")
 	if len(f.created) != 1 {
 		t.Fatalf("calls: %v", f.calls)
 	}
 	body := f.created[0]
-	if body["name"] != "Desk lamp" || body["category"] != "Accessories" || body["description"] != "Warm light" || body["price_ht_cents"] != float64(1250) {
+	if body["name"] != "Desk lamp" || body["category"] != "cables" || body["description"] != "Warm light" || body["price_ht_cents"] != float64(1250) {
 		t.Errorf("body: %v", body)
 	}
 	expect(t, m, "PDT-NEW001 created: Desk lamp, 12,50 € HT (15,00 € with VAT)", "> PDT-NEW001", "Warm light")
@@ -161,7 +187,7 @@ func TestCreatingAProduct(t *testing.T) {
 func TestADescriptionIsOptional(t *testing.T) {
 	m, f := catalogScreen(t)
 	m = uitest.Press(m, "n")
-	fillProduct(m, "Desk lamp", "Accessories", "", "9")
+	fillProduct(m, "Desk lamp", "cables", "", "9")
 	if len(f.created) != 1 || f.created[0]["description"] != "" || f.created[0]["price_ht_cents"] != float64(900) {
 		t.Errorf("created: %v", f.created)
 	}
@@ -175,9 +201,12 @@ func TestTheFormChecksTheAnswersBeforeCallingTheAPI(t *testing.T) {
 	expect(t, m, "name is required")
 	m = uitest.Type(m, "Desk lamp")
 	m = uitest.Press(m, "enter")
-	m = uitest.Press(m, "enter") // an empty category
-	expect(t, m, "category is required")
-	m = uitest.Type(m, "Accessories")
+	for range categoriesInUse {
+		m = uitest.Press(m, "down")
+	}
+	m = uitest.Press(m, "tab") // "+ New category..." is not a category
+	expect(t, m, "choose a category")
+	m = uitest.Press(m, "up")
 	m = uitest.Press(m, "enter")
 	m = uitest.Press(m, "enter") // no description
 	m = uitest.Type(m, "abc")
@@ -206,10 +235,10 @@ func TestARefusedProductKeepsTheAnswers(t *testing.T) {
 	m, f := catalogScreen(t)
 	m = uitest.Press(m, "n")
 	f.failNext = "name must have at most 200 characters"
-	m = fillProduct(m, "Desk lamp", "Accessories", "Warm light", "12.50")
+	m = fillProduct(m, "Desk lamp", "keyboards", "Warm light", "12.50")
 	expect(t, m, "name must have at most 200 characters", "New product")
 	v := m.(Model).catalog.values
-	if v == nil || v.name != "Desk lamp" || v.category != "Accessories" || v.description != "Warm light" || v.price != "12.50" {
+	if v == nil || v.name != "Desk lamp" || v.category != "keyboards" || v.description != "Warm light" || v.price != "12.50" {
 		t.Errorf("the answers are kept: %+v", v)
 	}
 
@@ -247,4 +276,84 @@ func TestProductsLoadErrorsAndKeysWhileLoading(t *testing.T) {
 		t.Error("keys must be ignored while a request runs")
 	}
 	uitest.Settle(m, cmd, nil)
+}
+
+func TestTheCategoryListOffersTheCategoriesInUseAndANewOne(t *testing.T) {
+	m, _ := catalogScreen(t)
+	m = uitest.Press(m, "n")
+	m = uitest.Type(m, "Desk lamp")
+	m = uitest.Press(m, "enter")
+	expect(t, m, "cables", "keyboards", "+ New category...")
+}
+
+func TestTheCategoryListIgnoresASearch(t *testing.T) {
+	m, _ := catalogScreen(t)
+	m = search(m, "cable") // only one product is listed now
+	m = uitest.Press(m, "n")
+	m = uitest.Type(m, "Desk lamp")
+	m = uitest.Press(m, "enter")
+	expect(t, m, "cables", "keyboards")
+}
+
+func TestAddingANewCategoryOnItsOwnPage(t *testing.T) {
+	m, f := catalogScreen(t)
+	m = uitest.Press(m, "n")
+	m = openNewCategoryPage(m, "Desk lamp")
+	expect(t, m, "New category", "A category exists as soon as a product uses it.", "Name of the new category", "esc: back to the product")
+	refuse(t, m, "Price HT in euros")
+
+	m = uitest.Type(m, "Lighting")
+	m = uitest.Press(m, "enter")
+	expect(t, m, "New product", "Description (optional)", "Desk lamp")
+	refuse(t, m, "Name of the new category")
+
+	// The new category is now in the list, and the next question is the description.
+	m = uitest.Press(m, "up")
+	expect(t, m, "Lighting")
+	m = uitest.Press(m, "enter")
+	m = uitest.Type(m, "Warm light")
+	m = uitest.Press(m, "enter")
+	m = uitest.Type(m, "12")
+	m = uitest.Press(m, "enter")
+
+	if len(f.created) != 1 || f.created[0]["category"] != "Lighting" || f.created[0]["description"] != "Warm light" || f.created[0]["name"] != "Desk lamp" {
+		t.Errorf("created: %v", f.created)
+	}
+}
+
+func TestEscOnTheNewCategoryPageGoesBackToTheCategoryList(t *testing.T) {
+	m, f := catalogScreen(t)
+	m = uitest.Press(m, "n")
+	m = openNewCategoryPage(m, "Desk lamp")
+	m = uitest.Type(m, "Half typed")
+	m = uitest.Press(m, "esc")
+	expect(t, m, "New product", "Desk lamp", "+ New category...")
+	refuse(t, m, "Name of the new category", "Lighting", "Half typed")
+
+	m = uitest.Press(m, "enter") // the first category of the list
+	m = uitest.Press(m, "enter")
+	m = uitest.Type(m, "9")
+	m = uitest.Press(m, "enter")
+	if len(f.created) != 1 || f.created[0]["category"] != "cables" || f.created[0]["name"] != "Desk lamp" {
+		t.Errorf("created: %v", f.created)
+	}
+}
+
+func TestANewCategoryNameIsCheckedAndMatchedToTheExistingSpelling(t *testing.T) {
+	m, f := catalogScreen(t)
+	m = uitest.Press(m, "n")
+	m = openNewCategoryPage(m, "Desk lamp")
+
+	m = uitest.Press(m, "enter") // nothing typed
+	expect(t, m, "category is required", "Name of the new category")
+	m = uitest.Type(m, "  KEYBOARDS ")
+	m = uitest.Press(m, "enter")
+	expect(t, m, "New product")
+
+	m = uitest.Press(m, "enter") // description
+	m = uitest.Type(m, "9")
+	m = uitest.Press(m, "enter")
+	if len(f.created) != 1 || f.created[0]["category"] != "keyboards" {
+		t.Errorf("an existing category must keep its spelling: %v", f.created)
+	}
 }

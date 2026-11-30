@@ -117,6 +117,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	case m.screen == screenCatalog && m.catalog.form != nil:
 		return m.updateProductForm(msg)
+	case m.screen == screenCatalog && m.catalog.categoryForm != nil:
+		return m.updateCategoryForm(msg)
 	case m.screen == screenCatalog && m.catalog.typing:
 		var cmd tea.Cmd
 		m.catalog.input, cmd = m.catalog.input.Update(msg)

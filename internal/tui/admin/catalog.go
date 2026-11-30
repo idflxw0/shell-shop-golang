@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/textinput"
@@ -21,9 +22,13 @@ const (
 	maxPriceEuroDigits   = 7 // the server accepts up to 10 million euros HT
 )
 
+// newCategoryChoice is the last entry of the category list; choosing it opens the new category page.
+const newCategoryChoice = "\x00new category"
+
 // productValues holds what is typed in the new product form, so it survives a refused submit.
 type productValues struct {
 	name, description, category, price string
+	added                              string // a category made on the new category page that no product uses yet
 }
 
 // catalogState is the state of the products screen: the list with its search, and the new product form.
@@ -37,6 +42,10 @@ type catalogState struct {
 	focus   string // the business id to select once the list is loaded
 	form    *huh.Form
 	values  *productValues
+
+	categories   []string  // the categories the products use, from the last full load
+	categoryForm *huh.Form // the new category page; nil when it is not open
+	categoryName *string   // shared by the copies of the model, like values
 }
 
 func newCatalogState() catalogState {
@@ -105,16 +114,56 @@ func digitsOnly(s string) bool {
 	return true
 }
 
-func newProductForm(v *productValues) *huh.Form {
+// categoryChoices lists the categories offered by the product form: those in use, then a new one made meanwhile.
+func (c catalogState) categoryChoices() []string {
+	out := slices.Clone(c.categories)
+	if c.values != nil && c.values.added != "" && !slices.Contains(out, c.values.added) {
+		out = append(out, c.values.added)
+	}
+	return out
+}
+
+func newProductForm(v *productValues, categories []string) *huh.Form {
+	options := make([]huh.Option[string], 0, len(categories)+1)
+	for _, name := range categories {
+		options = append(options, huh.NewOption(name, name))
+	}
+	options = append(options, huh.NewOption("+ New category...", newCategoryChoice))
+
 	return huh.NewForm(huh.NewGroup(
 		huh.NewInput().Key("name").Title("Name").CharLimit(maxNameLength).Value(&v.name).Validate(ui.Required("name")),
-		huh.NewInput().Key("category").Title("Category").CharLimit(maxCategoryLength).Value(&v.category).Validate(ui.Required("category")),
+		huh.NewSelect[string]().Key("category").Title("Category").Options(options...).Value(&v.category).Validate(func(s string) error {
+			if s == newCategoryChoice {
+				return errors.New("choose a category")
+			}
+			return nil
+		}),
 		huh.NewInput().Key("description").Title("Description (optional)").CharLimit(maxDescriptionLength).Value(&v.description),
 		huh.NewInput().Key("price").Title("Price HT in euros (the VAT is added by the server)").Value(&v.price).Validate(func(s string) error {
 			_, err := parseEuros(s)
 			return err
 		}),
 	)).WithShowHelp(false).WithKeyMap(ui.FormKeyMap())
+}
+
+func newCategoryForm(name *string) *huh.Form {
+	return huh.NewForm(huh.NewGroup(
+		huh.NewInput().Key("name").Title("Name of the new category").CharLimit(maxCategoryLength).Value(name).Validate(ui.Required("category")),
+	)).WithShowHelp(false).WithKeyMap(ui.FormKeyMap())
+}
+
+// openProductForm shows the product form with the answers so far, moving past the first skip fields.
+func openProductForm(c *catalogState, skip int) tea.Cmd {
+	if c.values == nil {
+		c.values = &productValues{}
+	}
+	c.categoryForm = nil
+	c.form = newProductForm(c.values, c.categoryChoices())
+	cmds := []tea.Cmd{c.form.Init()}
+	for range skip {
+		cmds = append(cmds, c.form.NextField())
+	}
+	return tea.Batch(cmds...)
 }
 
 // openCatalog shows the products screen and loads the whole catalog.
@@ -131,6 +180,8 @@ func (m Model) updateCatalog(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case c.form != nil:
 		return m.updateProductForm(key)
+	case c.categoryForm != nil:
+		return m.updateCategoryForm(key)
 	case c.typing:
 		return m.updateCatalogSearch(key)
 	case c.loading:
@@ -153,11 +204,7 @@ func (m Model) updateCatalog(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		c.typing = true
 		return m, c.input.Focus()
 	case "n":
-		if c.values == nil {
-			c.values = &productValues{}
-		}
-		c.form = newProductForm(c.values)
-		return m, c.form.Init()
+		return m, openProductForm(c, 0)
 	}
 	return m, nil
 }
@@ -182,9 +229,16 @@ func (m Model) updateCatalogSearch(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 // updateProductForm passes a message to the form and, once it is submitted, creates the product.
 func (m Model) updateProductForm(msg tea.Msg) (tea.Model, tea.Cmd) {
 	c := &m.catalog
-	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == "esc" {
-		c.form, c.values, m.err = nil, nil, ""
-		return m, nil
+	if k, ok := msg.(tea.KeyPressMsg); ok {
+		switch {
+		case k.String() == "esc":
+			c.form, c.values, m.err = nil, nil, ""
+			return m, nil
+		case k.String() == "enter" && c.form.GetFocusedField().GetKey() == "category" && c.values.category == newCategoryChoice:
+			c.form, c.values.category, c.categoryName, m.err = nil, "", new(string), ""
+			c.categoryForm = newCategoryForm(c.categoryName)
+			return m, c.categoryForm.Init()
+		}
 	}
 	form, cmd := c.form.Update(msg)
 	if f, ok := form.(*huh.Form); ok {
@@ -196,12 +250,38 @@ func (m Model) updateProductForm(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cents, err := parseEuros(c.values.price)
 	if err != nil { // the form already checked it
 		m.err = err.Error()
-		c.form = newProductForm(c.values)
-		return m, c.form.Init()
+		return m, openProductForm(c, 0)
 	}
 	p := apiclient.NewProduct{Name: c.values.name, Category: c.values.category, Description: c.values.description, PriceHTCents: cents}
 	c.form, c.loading, m.err = nil, true, ""
 	return m, tea.Batch(cmd, m.spinner.Tick, createProductCmd(m.api, p))
+}
+
+// updateCategoryForm handles the new category page: enter brings the name back to the product form.
+func (m Model) updateCategoryForm(msg tea.Msg) (tea.Model, tea.Cmd) {
+	c := &m.catalog
+	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == "esc" {
+		m.err = ""
+		return m, openProductForm(c, 1) // back on the category field
+	}
+	form, cmd := c.categoryForm.Update(msg)
+	if f, ok := form.(*huh.Form); ok {
+		c.categoryForm = f
+	}
+	if c.categoryForm.State != huh.StateCompleted {
+		return m, cmd
+	}
+	name := strings.TrimSpace(*c.categoryName)
+	for _, known := range c.categoryChoices() {
+		if strings.EqualFold(known, name) {
+			name = known
+		}
+	}
+	c.values.category = name
+	if !slices.Contains(c.categories, name) {
+		c.values.added = name
+	}
+	return m, tea.Batch(cmd, openProductForm(c, 2)) // on the description: the name and the category are answered
 }
 
 func (m Model) handleCatalogLoaded(msg catalogLoadedMsg) (tea.Model, tea.Cmd) {
@@ -212,6 +292,9 @@ func (m Model) handleCatalogLoaded(msg catalogLoadedMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	c.items, c.cursor = msg.items, 0
+	if c.query == "" {
+		c.categories = usedCategories(msg.items)
+	}
 	for i, p := range c.items {
 		if c.focus != "" && p.BusinessID == c.focus {
 			c.cursor = i
@@ -221,6 +304,18 @@ func (m Model) handleCatalogLoaded(msg catalogLoadedMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// usedCategories returns the distinct, non-empty categories of the products, sorted.
+func usedCategories(products []apiclient.Product) []string {
+	var out []string
+	for _, p := range products {
+		if p.Category != "" {
+			out = append(out, p.Category)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 // handleProductCreated reloads the whole list with the new product selected, or shows the error
 // with the form still filled in.
 func (m Model) handleProductCreated(msg productCreatedMsg) (tea.Model, tea.Cmd) {
@@ -228,8 +323,7 @@ func (m Model) handleProductCreated(msg productCreatedMsg) (tea.Model, tea.Cmd) 
 	if msg.err != nil {
 		c.loading = false
 		m.err = ui.ErrorText(msg.err)
-		c.form = newProductForm(c.values)
-		return m, c.form.Init()
+		return m, openProductForm(c, 0)
 	}
 	m.notice = fmt.Sprintf("%s created: %s, %s HT (%s with VAT)", msg.product.BusinessID, msg.product.Name,
 		ui.Euros(msg.product.PriceHTCents), ui.Euros(msg.product.PriceTTCCents))
@@ -248,6 +342,14 @@ func (m Model) catalogView() string {
 			b.WriteString("\n" + ui.ErrorStyle.Render(m.err))
 		}
 		return b.String() + "\n\n" + ui.HelpStyle.Render("enter: next  up: previous field  esc: cancel")
+	}
+
+	if c.categoryForm != nil {
+		b.WriteString(ui.TitleStyle.Render("New category") + "\n\n" + ui.HelpStyle.Render("A category exists as soon as a product uses it.") + "\n\n" + c.categoryForm.View())
+		if m.err != "" {
+			b.WriteString("\n" + ui.ErrorStyle.Render(m.err))
+		}
+		return b.String() + "\n\n" + ui.HelpStyle.Render("enter: use this category  esc: back to the product")
 	}
 
 	b.WriteString(ui.TitleStyle.Render("Products") + "\n\n" + c.input.View() + "\n\n")
