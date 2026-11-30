@@ -257,6 +257,7 @@ func (m Model) catalogView() string {
 	case len(c.items) == 0:
 		b.WriteString("No product found.\n")
 	default:
+		b.WriteString(ui.Header(fmt.Sprintf("%-11s %-26s %-12s %10s %10s", "ID", "Name", "Category", "Price HT", "Price TTC")))
 		start, end := ui.Window(c.cursor, len(c.items), visibleRows)
 		for i := start; i < end; i++ {
 			p := c.items[i]

@@ -149,6 +149,7 @@ func (m Model) productsView() string {
 	case len(p.items) == 0:
 		b.WriteString("No product found.\n")
 	default:
+		b.WriteString(ui.Header(fmt.Sprintf("%-28s %-12s %10s", "Name", "Category", "Price TTC")))
 		start, end := ui.Window(p.cursor, len(p.items), visibleProducts)
 		for i := start; i < end; i++ {
 			it := p.items[i]

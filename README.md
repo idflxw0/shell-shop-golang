@@ -107,6 +107,7 @@ Products
 
 Search: name, category, description or a price in cents
 
+  Name                         Category      Price TTC
   404 socks                    Clothing        14,40 €
   Desk mat                     Accessories     30,00 €
   Mechanical keyboard          Hardware       100,00 €
@@ -266,6 +267,7 @@ Products
 
 Search: name, category, description or a price in cents
 
+  ID          Name                       Category       Price HT  Price TTC
 > PDT-W3VXMM  404 socks                  Clothing        12,00 €    14,40 €
   PDT-GSQSG8  Desk mat                   Accessories     25,00 €    30,00 €
   PDT-SF8X26  Mechanical keyboard        Hardware        83,33 €   100,00 €

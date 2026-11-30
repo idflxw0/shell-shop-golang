@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -102,6 +103,17 @@ func TestProductsScreenListsTheCatalogWithBothPrices(t *testing.T) {
 		t.Errorf("requests: %v", f.calls)
 	}
 	expect(t, m, "Products", "PDT-AAAAAA", "Mechanical keyboard", "keyboards", "83,33 €", "100,00 €", "PDT-BBBBBB", "12,00 €", "Clicky", "n: new product")
+
+	view := m.View().Content
+	header := strings.Index(view, "Price TTC")
+	if header < 0 || header > strings.Index(view, "PDT-AAAAAA") {
+		t.Errorf("a header must come before the rows:\n%s", view)
+	}
+	for _, col := range []string{"ID", "Name", "Category", "Price HT"} {
+		if !strings.Contains(view[:header], col) {
+			t.Errorf("header column %q missing:\n%s", col, view)
+		}
+	}
 }
 
 func TestSearchingProducts(t *testing.T) {

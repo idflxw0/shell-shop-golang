@@ -16,4 +16,10 @@ var (
 	ErrorStyle    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFFFFF")).Background(colorError).Padding(0, 1)
 	SuccessStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("#30A46C"))
 	SelectedStyle = lipgloss.NewStyle().Bold(true).Foreground(colorPrimary)
+	HeaderStyle   = lipgloss.NewStyle().Bold(true).Foreground(colorMuted)
 )
+
+// Header renders the title row of a table, indented like the rows (which start with the "> " cursor).
+func Header(columns string) string {
+	return "  " + HeaderStyle.Render(columns) + "\n"
+}

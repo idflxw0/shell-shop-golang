@@ -81,6 +81,10 @@ func TestProductsScreenLoadsAndListsTheCatalog(t *testing.T) {
 	if !strings.Contains(view, "> Mechanical keyboard") {
 		t.Errorf("the first product is selected:\n%s", view)
 	}
+	header := strings.Index(view, "Price TTC")
+	if header < 0 || header > strings.Index(view, "Mechanical keyboard") || !strings.Contains(view, "Name") || !strings.Contains(view, "Category") {
+		t.Errorf("a header (Name, Category, Price TTC) must come before the rows:\n%s", view)
+	}
 }
 
 func TestProductsCursorMovesAndShowsTheSelectedDescription(t *testing.T) {
