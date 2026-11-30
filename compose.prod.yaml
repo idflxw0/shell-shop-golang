@@ -1,0 +1,84 @@
+# Production stack, behind a Traefik reverse proxy that already runs on the server.
+#   docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
+# Traefik publishes the web parts (API, Mailpit) over HTTPS. SSH is not HTTP: its two ports are published directly.
+name: shell-shop-prod
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      SSH_HOST_KEY_PATH: /data/ssh/shell_shop_ed25519
+    ports:
+      - "${SSH_CLIENT_PORT:-2222}:2222" # SSH: client app
+      - "${SSH_ADMIN_PORT:-2223}:2223" # SSH: admin app
+    volumes:
+      - app_data:/data
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:-proxy}
+      - traefik.http.routers.shell-shop-api.rule=Host(`${API_HOST}`)
+      - traefik.http.routers.shell-shop-api.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.shell-shop-api.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.shell-shop-api.loadbalancer.server.port=8080
+
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    environment:
+      MP_UI_AUTH: ${MAILPIT_UI_AUTH} # user:password, asked by the web interface
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit_data:/data
+    networks:
+      - internal
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:-proxy}
+      - traefik.http.routers.shell-shop-mail.rule=Host(`${MAIL_HOST}`)
+      - traefik.http.routers.shell-shop-mail.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.shell-shop-mail.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.shell-shop-mail.loadbalancer.server.port=8025
+
+networks:
+  internal: {}
+  proxy:
+    external: true
+    name: ${TRAEFIK_NETWORK:-proxy}
+
+volumes:
+  app_data:
+  postgres_data:
+  mailpit_data:

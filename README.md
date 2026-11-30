@@ -26,11 +26,12 @@ Le serveur API est le **seul** processus qui touche la base de données. Les deu
 3. [Prérequis](#prérequis)
 4. [Démarrage](#démarrage)
 5. [Architecture](#architecture)
-6. [Tests](#tests)
-7. [Commandes make](#commandes-make)
-8. [Configuration et ports](#configuration-et-ports)
-9. [Choix de conception](#choix-de-conception)
-10. [Dépannage](#dépannage)
+6. [Déploiement en ligne](#déploiement-en-ligne)
+7. [Tests](#tests)
+8. [Commandes make](#commandes-make)
+9. [Configuration et ports](#configuration-et-ports)
+10. [Choix de conception](#choix-de-conception)
+11. [Dépannage](#dépannage)
 
 ## Fonctionnalités
 
@@ -459,6 +460,22 @@ Le serveur SSH ([wish](https://github.com/charmbracelet/wish), `internal/ssh`) l
 - la clé d'hôte est créée au premier démarrage dans `SSH_HOST_KEY_PATH` et réutilisée ensuite.
 
 Détails et raisons : [docs/03-architecture.md](docs/03-architecture.md).
+
+## Déploiement en ligne
+
+Pour une démonstration en direct, l'application peut tourner sur un serveur derrière le reverse proxy **Traefik** : le professeur se connecte depuis son terminal avec `ssh -p 2222 shop.<domaine>` (client) ou `ssh -p 2223 shop.<domaine>` (admin).
+
+- L'API et l'interface Mailpit passent par Traefik, en HTTPS (Let's Encrypt). L'interface Mailpit est protégée par un identifiant (elle affiche tous les codes envoyés).
+- SSH n'est pas du HTTP : Traefik ne peut pas le router par nom, ses deux ports sont donc publiés directement ; c'est l'enregistrement DNS qui donne le nom.
+- La base de données n'est jamais exposée.
+
+Fichiers : `Dockerfile.prod`, `compose.prod.yaml`, `.env.prod.example` (à copier en `.env.prod`). Marche à suivre complète : [docs/08-deployment.md](docs/08-deployment.md).
+
+```sh
+cp .env.prod.example .env.prod      # puis remplir les noms de domaine et les mots de passe
+docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
+docker compose -f compose.prod.yaml --env-file .env.prod exec app server seed
+```
 
 ## Tests
 

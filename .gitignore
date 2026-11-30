@@ -43,3 +43,6 @@ go.work.sum
 
 # SSH host key (generated at the first start)
 .ssh/
+
+# Production settings (secrets)
+.env.prod

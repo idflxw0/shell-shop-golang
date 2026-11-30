@@ -13,6 +13,7 @@ Reference documentation and the task backlog for the CLI e-commerce project.
 | [05-api-contract.md](05-api-contract.md) | Endpoint list with request/response JSON |
 | [06-database-schema.md](06-database-schema.md) | Tables, constraints, indexes, migration runner |
 | [07-team-and-delivery.md](07-team-and-delivery.md) | 2-person split, schedule, git hygiene, ZIP delivery, demo script |
+| [08-deployment.md](08-deployment.md) | Live deployment on a VPS behind Traefik (SSH ports, HTTPS API, protected Mailpit) |
 
 ## Tasks
 

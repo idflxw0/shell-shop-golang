@@ -1,0 +1,16 @@
+# Production image: the server (API + both SSH apps) as one small static binary.
+FROM golang:1.27.0-alpine3.24 AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
+
+FROM alpine:3.24
+# /data holds the SSH host key; the volume keeps it, so clients do not see the key change after an update.
+RUN adduser -D -u 10001 app && mkdir -p /data/ssh && chown -R app /data
+USER app
+COPY --from=build /out/server /usr/local/bin/server
+VOLUME /data
+EXPOSE 8080 2222 2223
+CMD ["server"]
