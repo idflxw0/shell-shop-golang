@@ -14,6 +14,7 @@ import (
 	"github.com/idflxw0/shell-shop-golang/internal/config"
 	"github.com/idflxw0/shell-shop-golang/internal/handler"
 	"github.com/idflxw0/shell-shop-golang/internal/mail"
+	"github.com/idflxw0/shell-shop-golang/internal/payment"
 	"github.com/idflxw0/shell-shop-golang/internal/repository"
 	"github.com/idflxw0/shell-shop-golang/internal/service"
 	sshhost "github.com/idflxw0/shell-shop-golang/internal/ssh"
@@ -40,6 +41,11 @@ func main() {
 		log.Fatal(err)
 	}
 
+	gateway, err := payment.New(cfg.PaymentProvider, cfg.StripeSecretKey)
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	users := repository.NewUserRepo(db)
 	products := repository.NewProductRepo(db)
 	carts := repository.NewCartRepo(db)
@@ -53,7 +59,7 @@ func main() {
 		),
 		catalog:    service.NewCatalogService(products),
 		cart:       service.NewCartService(carts),
-		orders:     service.NewOrderService(orders, carts, repository.NewTransactor(db)),
+		orders:     service.NewOrderService(orders, carts, repository.NewTransactor(db), gateway),
 		orderAdmin: service.NewOrderAdminService(orders, users, products),
 		userAdmin:  service.NewUserAdminService(users),
 	}

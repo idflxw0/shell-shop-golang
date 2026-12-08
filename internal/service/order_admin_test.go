@@ -77,14 +77,14 @@ func newOrderSvc(repo *fakeOrderRepo) *OrderAdminService {
 
 func TestListMineReturnsTheRepositoryList(t *testing.T) {
 	repo := &fakeOrderRepo{list: []domain.Order{order9}}
-	got, err := NewOrderService(repo, nil, nil).ListMine(context.Background(), 7)
+	got, err := NewOrderService(repo, nil, nil, nil).ListMine(context.Background(), 7)
 	if err != nil || len(got) != 1 || got[0].BusinessID != "CMD-1F2S8B" {
 		t.Errorf("got %+v, %v", got, err)
 	}
 }
 
 func TestGetMine(t *testing.T) {
-	svc := NewOrderService(&fakeOrderRepo{byBID: map[string]domain.Order{"CMD-1F2S8B": order9}}, nil, nil)
+	svc := NewOrderService(&fakeOrderRepo{byBID: map[string]domain.Order{"CMD-1F2S8B": order9}}, nil, nil, nil)
 	ctx := context.Background()
 
 	for _, tc := range []struct {

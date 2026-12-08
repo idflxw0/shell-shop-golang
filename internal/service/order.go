@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"log"
 	"strings"
 	"time"
 
@@ -21,12 +22,13 @@ type OrderService struct {
 	orders domain.OrderRepository
 	carts  domain.CartRepository
 	tx     domain.Transactor
+	pay    domain.PaymentGateway
 	now    func() time.Time // replaced in tests so card expiry is testable
 }
 
-// NewOrderService builds an OrderService from its repositories and a transactor.
-func NewOrderService(orders domain.OrderRepository, carts domain.CartRepository, tx domain.Transactor) *OrderService {
-	return &OrderService{orders: orders, carts: carts, tx: tx, now: time.Now}
+// NewOrderService builds an OrderService from its repositories, a transactor and the payment gateway.
+func NewOrderService(orders domain.OrderRepository, carts domain.CartRepository, tx domain.Transactor, pay domain.PaymentGateway) *OrderService {
+	return &OrderService{orders: orders, carts: carts, tx: tx, pay: pay, now: time.Now}
 }
 
 // normalizeBusinessID makes an id typed by a user comparable: no spaces, upper case.
@@ -34,16 +36,17 @@ func normalizeBusinessID(id string) string {
 	return strings.ToUpper(strings.TrimSpace(id))
 }
 
-// Pay pays the cart of a user: it checks the card, then, in ONE transaction,
-// creates a "payé" order from a snapshot of the cart lines, empties the cart and
-// gives it a new BSK- id. If any step fails, nothing is kept. The card details are
-// only checked, never stored or logged.
+// Pay pays the cart of a user: it checks the card, then, in ONE transaction, charges it through the
+// payment gateway, creates a "payé" order from a snapshot of the cart lines, empties the cart and
+// gives it a new BSK- id. If the card is declined, or any step fails, nothing is kept (and a payment
+// already taken is refunded). The card details are only checked and passed on, never stored or logged.
 func (s *OrderService) Pay(ctx context.Context, userID int64, in PayInput) (domain.Order, error) {
 	if err := domain.ValidateCard(in.CardNumber, in.ExpMonth, in.ExpYear, in.CVC, s.now()); err != nil {
 		return domain.Order{}, err
 	}
 
 	var order domain.Order
+	var charged string // the payment reference, once the money is taken
 	err := s.tx.WithinTx(ctx, func(ctx context.Context) error {
 		// This ctx carries the transaction: every repository call below must use it.
 		cart, err := s.carts.GetOrCreate(ctx, userID)
@@ -56,6 +59,19 @@ func (s *OrderService) Pay(ctx context.Context, userID int64, in PayInput) (doma
 		}
 		if len(cart.Items) == 0 {
 			return invalidInput("the cart is empty")
+		}
+
+		// Take the money first: a declined card stops here and nothing is written.
+		reference, err := s.pay.Charge(ctx, domain.Charge{
+			CardNumber: in.CardNumber, AmountCents: cart.TotalTTC(), BasketID: cart.BusinessID, UserID: userID,
+		})
+		if err != nil {
+			return err
+		}
+		charged = reference
+		var paymentRef *string
+		if reference != "" {
+			paymentRef = &reference
 		}
 
 		// The snapshot: what was bought, at today's name and prices.
@@ -72,11 +88,12 @@ func (s *OrderService) Pay(ctx context.Context, userID int64, in PayInput) (doma
 
 		// "=" and not ":=": the order must be stored in the variable declared outside the closure.
 		order, err = s.orders.Create(ctx, domain.NewOrder{
-			UserID:    userID,
-			BasketID:  &cart.BusinessID,
-			Status:    domain.StatusPaid,
-			ChangedBy: userID,
-			Items:     items,
+			UserID:     userID,
+			BasketID:   &cart.BusinessID,
+			PaymentRef: paymentRef,
+			Status:     domain.StatusPaid,
+			ChangedBy:  userID,
+			Items:      items,
 		})
 		if err != nil {
 			return err
@@ -89,6 +106,12 @@ func (s *OrderService) Pay(ctx context.Context, userID int64, in PayInput) (doma
 		return err
 	})
 	if err != nil {
+		// The money was taken but the order could not be stored: give it back.
+		if charged != "" {
+			if refundErr := s.pay.Refund(ctx, charged); refundErr != nil {
+				log.Printf("payment %s was taken but the order failed and the refund failed: %v", charged, refundErr)
+			}
+		}
 		return domain.Order{}, err
 	}
 	return order, nil
