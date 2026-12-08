@@ -1,53 +1,39 @@
 # Shell Shop
 
-Plateforme e-commerce en ligne de commande, écrite en Go. Les clients parcourent le catalogue, remplissent un panier, paient et suivent leurs commandes ; les administrateurs gèrent les commandes, les produits et les utilisateurs. Les deux applications sont des interfaces terminal (TUI) construites avec [Charmbracelet](https://charm.land) (bubbletea, bubbles, huh, lipgloss) et sont aussi accessibles en **SSH**.
+Plateforme e-commerce en ligne de commande, écrite en Go. Deux applications terminal : une pour les clients (catalogue, panier, paiement, commandes) et une pour les administrateurs (commandes, produits, utilisateurs). Elles sont construites avec [Charmbracelet](https://charm.land) (bubbletea, bubbles, huh, lipgloss) et utilisables dans un terminal ou en SSH.
 
-```
- terminal            terminal             ssh -p 2222        ssh -p 2223
- cmd/client          cmd/admin            (appli client)     (appli admin)
-     \                  |                      |                  /
-      \                 |                      |                 /
-       +----------------+----------+-----------+----------------+
-                                    |   internal/apiclient (client HTTP typé)
-                                    v
-                         API HTTP  (net/http, sans framework)
-                                    |
-                         service -> domain <- repository
-                                    |
-                              PostgreSQL (database/sql)
-```
-
-Le serveur API est le **seul** processus qui touche la base de données. Les deux TUI, dans un terminal ou en SSH, passent par lui.
+Côté serveur, tout passe par une API HTTP en `net/http`, sans framework. C'est le seul processus qui parle à PostgreSQL (via `database/sql`), et les deux TUI utilisent le même client HTTP typé.
 
 ## Sommaire
 
-1. [Fonctionnalités](#fonctionnalités)
-2. [Aperçu](#aperçu)
-3. [Prérequis](#prérequis)
-4. [Démarrage](#démarrage)
-5. [Architecture](#architecture)
-6. [Déploiement en ligne](#déploiement-en-ligne)
-7. [Tests](#tests)
-8. [Commandes make](#commandes-make)
-9. [Configuration et ports](#configuration-et-ports)
-10. [Choix de conception](#choix-de-conception)
-11. [Dépannage](#dépannage)
+- [Fonctionnalités](#fonctionnalités)
+- [Aperçu](#aperçu)
+- [Lancer le projet](#lancer-le-projet)
+- [Architecture](#architecture)
+- [Tests](#tests)
+- [Déploiement en ligne](#déploiement-en-ligne)
+- [Commandes make](#commandes-make)
+- [Configuration et ports](#configuration-et-ports)
+- [Choix techniques](#choix-techniques)
+- [Dépannage](#dépannage)
 
 ## Fonctionnalités
 
-| Domaine | Fonctionnalités |
-|---|---|
-| Compte | Inscription, confirmation par code à 6 chiffres (valable 15 min), connexion / déconnexion, mot de passe oublié |
-| Catalogue | Recherche par nom, description, catégorie ou prix (HT ou TTC) |
-| Panier | Ajouter, changer la quantité, retirer ; total TTC ; livraison toujours gratuite ; un panier par compte (identifiant `BSK-…`) |
-| Paiement | Numéro de carte, expiration, CVC (pas de prestataire de paiement) ; crée une commande `CMD-…` à partir d'une copie figée du panier |
-| Commandes | Historique avec statut et date, détail avec lignes et historique des statuts |
-| Admin : commandes | Lister toutes les commandes (filtre par client), changer le statut selon les transitions autorisées (un motif est obligatoire pour annuler), créer une commande pour un client |
-| Admin : produits | Lister, rechercher, ajouter (identifiant `PDT-…`) ; la catégorie se choisit dans une liste, avec une page pour en créer une nouvelle |
-| Admin : utilisateurs | Lister, rechercher, créer, modifier, confirmer, supprimer |
-| SSH | L'appli client sur le port 2222 et l'appli admin sur le port 2223, avec toutes les fonctionnalités |
+**Client**
 
-Statuts d'une commande : `en attente` → `payé` → `en cours de livraison` → `livré` ; `annulé` (avec un motif) est possible depuis tout statut non final. Les prix sont stockés en centimes hors taxes ; le prix TTC vaut `arrondi(HT × 1,20)`.
+- inscription, confirmation par code à 6 chiffres (valable 15 minutes), connexion, mot de passe oublié
+- recherche dans le catalogue par nom, description, catégorie ou prix
+- panier avec quantités, total TTC et livraison gratuite, identifié par un `BSK-…`
+- paiement par carte, qui crée une commande `CMD-…` à partir d'une copie figée du panier
+- historique des commandes, avec statut, date et détail
+
+**Administrateur**
+
+- commandes : liste, filtre par client, changement de statut, création pour un client
+- produits : liste, recherche, ajout, catégorie choisie dans une liste ou créée à la volée
+- utilisateurs : liste, création, modification, confirmation, suppression
+
+Les deux applications sont aussi servies en SSH : port 2222 pour le client, 2223 pour l'admin.
 
 ## Aperçu
 
@@ -55,7 +41,7 @@ Captures réelles des applications, prises en SSH (`ssh -p 2222 localhost` pour 
 
 ### Application client
 
-Accueil, puis connexion :
+Accueil, puis catalogue avec ajout au panier (`a`) :
 
 ```text
 Shell Shop
@@ -70,36 +56,6 @@ Welcome. What would you like to do?
 
 up/down: move  enter: select  q: quit
 ```
-
-Création d'un compte (le code de confirmation arrive par e-mail, visible dans Mailpit) :
-
-```text
-Shell Shop
-
-Create an account
-
-┃ Email
-┃ >
-
-  Username
-  >
-
-  First name
-  >
-
-  Last name
-  >
-
-  Password
-  >
-
-  Repeat the password
-  >
-
-enter: next  up: previous field  esc: back
-```
-
-Catalogue, avec ajout au panier (`a`) :
 
 ```text
 Shell Shop
@@ -227,7 +183,7 @@ Orders
 up/down: move  enter: details  f: filter by user  esc: back
 ```
 
-Détail d'une commande, puis changement de statut (seules les transitions autorisées sont proposées) :
+Détail d'une commande et changement de statut. Seules les transitions autorisées sont proposées :
 
 ```text
 Shell Shop - Administration
@@ -283,7 +239,7 @@ HT and TTC (with VAT). Socks not found, so you wear these instead
 /: search  up/down: move  n: new product  esc: back
 ```
 
-Nouveau produit : la catégorie se choisit dans une liste (les catégories déjà utilisées) ; « + New category... » ouvre une page à part pour en saisir une nouvelle, puis on revient au formulaire :
+Nouveau produit. La catégorie se choisit parmi celles déjà utilisées ; « + New category... » ouvre une page séparée, puis on revient au formulaire :
 
 ```text
 Shell Shop - Administration
@@ -322,11 +278,9 @@ A category exists as soon as a product uses it.
 enter: use this category  esc: back to the product
 ```
 
-## Prérequis
+## Lancer le projet
 
-**Docker** (avec Compose) et **make**. Go n'est pas nécessaire sur votre machine : chaque commande Go s'exécute dans le conteneur `go`.
-
-## Démarrage
+Il faut **Docker** (avec Compose) et **make**. Go n'est pas nécessaire sur la machine : chaque commande Go s'exécute dans le conteneur `go`.
 
 ```sh
 cp .env.example .env     # puis changez les mots de passe
@@ -335,7 +289,7 @@ make seed                # crée l'administrateur et les produits de démonstrat
 make run-server          # terminal 1 : l'API HTTP et les deux serveurs SSH
 ```
 
-Puis, dans d'autres terminaux, lancez les applications :
+Puis, dans d'autres terminaux :
 
 ```sh
 make run-client          # l'application client
@@ -349,14 +303,17 @@ ssh -p 2222 localhost    # l'application client
 ssh -p 2223 localhost    # l'application administrateur
 ```
 
-Si votre client SSH signale que la clé de l'hôte a changé après un redémarrage, supprimez l'ancienne entrée (`ssh-keygen -R "[localhost]:2222"`) ou connectez-vous avec `-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null`.
+Si le client SSH signale que la clé de l'hôte a changé après un redémarrage, supprimez l'ancienne entrée (`ssh-keygen -R "[localhost]:2222"`) ou utilisez `-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null`.
 
-**Comptes.** L'administrateur est `ADMIN_EMAIL` / `ADMIN_PASSWORD` de votre `.env`. Un client s'inscrit depuis l'application client : le code de confirmation est envoyé par e-mail et le serveur de messagerie de développement **Mailpit** affiche chaque message sur <http://localhost:8026>.
+L'administrateur est `ADMIN_EMAIL` / `ADMIN_PASSWORD` du `.env`. Un client s'inscrit depuis l'application : le code de confirmation part par e-mail et **Mailpit** l'affiche sur <http://localhost:8026>.
 
-**Paiement.** Deux modes, choisis par `PAYMENT_PROVIDER` dans `.env` :
+### Paiement
 
-- `local` (par défaut) : pas de prestataire. Tout numéro de carte de 13 à 19 chiffres, avec une date d'expiration future et un CVC de 3 ou 4 chiffres, est accepté, par exemple `4111 1111 1111 1111`, `12 / 2030`, `123`.
-- `stripe` : le paiement passe par l'**environnement de test de Stripe** avec [stripe-go](https://github.com/stripe/stripe-go). Il faut une clé secrète de test (`STRIPE_SECRET_KEY=sk_test_...`, depuis <https://dashboard.stripe.com/test/apikeys>) ; une clé réelle (`sk_live_...`) est refusée au démarrage. Seules les cartes de test de Stripe sont acceptées (autre numéro : message d'erreur) :
+Deux modes, choisis par `PAYMENT_PROVIDER` dans `.env`.
+
+`local` (par défaut) ne contacte aucun prestataire : tout numéro de carte de 13 à 19 chiffres, avec une date future et un CVC de 3 ou 4 chiffres, est accepté, par exemple `4111 1111 1111 1111`, `12 / 2030`, `123`.
+
+`stripe` passe par l'**environnement de test** de Stripe avec [stripe-go](https://github.com/stripe/stripe-go). Il faut une clé de test (`STRIPE_SECRET_KEY=sk_test_...`, depuis <https://dashboard.stripe.com/test/apikeys>) ; une clé réelle (`sk_live_...`) est refusée au démarrage. Seules les cartes de test de Stripe sont acceptées :
 
 | Numéro | Résultat |
 |---|---|
@@ -366,9 +323,9 @@ Si votre client SSH signale que la clé de l'hôte a changé après un redémarr
 | `4000 0000 0000 0069` | carte expirée |
 | `4000 0000 0000 0127` | CVC incorrect |
 
-Date d'expiration future et CVC à 3 chiffres au choix. Chaque paiement apparaît dans le tableau de bord de test de Stripe (« Payments ») ; la référence `pi_...` est enregistrée dans la commande et affichée sur le reçu. Si le serveur ne peut pas enregistrer la commande après un paiement accepté, le paiement est remboursé. Stripe n'accepte pas les numéros de carte bruts sur son API sans activation spéciale : le numéro saisi sert donc à choisir la carte de test correspondante, et n'est jamais envoyé à Stripe.
+Date d'expiration future et CVC à 3 chiffres au choix. Chaque paiement apparaît dans le tableau de bord de test de Stripe (« Payments ») ; la référence `pi_...` est enregistrée dans la commande et affichée sur le reçu. Si la commande ne peut pas être enregistrée après un paiement accepté, le paiement est remboursé. Stripe n'accepte pas les numéros de carte bruts sans activation spéciale : le numéro saisi sert uniquement à choisir la carte de test correspondante, et n'est jamais envoyé à Stripe.
 
-Dans tous les cas, les données de carte sont vérifiées puis jetées : elles ne sont jamais stockées ni écrites dans les journaux.
+Dans les deux modes, les données de carte sont vérifiées puis jetées : jamais stockées, jamais écrites dans les journaux.
 
 ### Touches
 
@@ -384,27 +341,45 @@ Dans tous les cas, les données de carte sont vérifiées puis jetées : elles n
 
 ## Architecture
 
-L'architecture est en couches, dans l'esprit de la « clean architecture » adaptée à Go. **Les imports ne vont que vers l'intérieur** : le domaine ne connaît rien du reste, les services ne connaissent ni HTTP ni SQL.
+Le code est découpé en couches, avec une règle simple : les imports vont toujours vers l'intérieur. `domain` ne dépend d'aucun autre paquet du projet, `service` ne connaît ni HTTP ni SQL, et `handler` / `repository` forment les deux bords.
 
-### Les couches
+```mermaid
+flowchart TB
+    subgraph clients [Applications TUI]
+        C["cmd/client"]
+        A["cmd/admin"]
+        S1["SSH :2222"]
+        S2["SSH :2223"]
+    end
 
+    APIC["internal/apiclient<br/>client HTTP typé"]
+
+    C --> APIC
+    A --> APIC
+    S1 --> APIC
+    S2 --> APIC
+
+    subgraph server [cmd/server]
+        H["internal/handler<br/>net/http, middleware, DTO"]
+        SV["internal/service<br/>cas d'usage"]
+        D["internal/domain<br/>entités, règles, interfaces"]
+        R["internal/repository<br/>database/sql"]
+        P["internal/payment<br/>local ou Stripe test"]
+
+        H --> SV
+        SV --> D
+        SV --> R
+        R -.->|implémente| D
+        SV --> P
+    end
+
+    APIC -->|HTTP / JSON| H
+
+    R --> DB[(PostgreSQL)]
+    P -.->|mode stripe| ST["Stripe test"]
 ```
-                       cmd/server   (câblage manuel : crée et relie tout)
-                            |
-        +-------------------+--------------------+
-        |                                        |
- internal/handler                      internal/repository
- HTTP : routes, middleware, DTO        SQL : database/sql, migrations
-        |                                        |
-        v                                        |
- internal/service                                |
- cas d'usage (comptes, panier, commandes...)     |
-        |                                        |
-        +---------------> internal/domain <------+
-                          entités, règles métier, erreurs,
-                          interfaces des repositories
-                          (n'importe rien du projet)
-```
+
+Le serveur est le seul processus qui touche la base. Les TUI, en terminal ou en SSH, passent toutes par l'API.
 
 | Couche | Paquet | Peut importer | Ne doit jamais importer |
 |---|---|---|---|
@@ -414,21 +389,77 @@ L'architecture est en couches, dans l'esprit de la « clean architecture » adap
 | Persistance | `internal/repository` | `domain` | `service`, `handler` |
 | Câblage | `cmd/server` | tout | rien |
 
-### Le trajet d'une requête
+Quelques conséquences :
 
-```
-TUI (terminal ou SSH)
-  └─ internal/apiclient        méthodes typées, jeton Bearer
-       └─ HTTP / JSON
-            └─ internal/handler     ServeMux → middleware (auth, admin) → handler → DTO
-                 └─ internal/service     cas d'usage
-                      └─ internal/domain      entités, règles, interfaces
-                           ▲
-                           └─ internal/repository     database/sql, implémente les interfaces du domaine
-                                └─ PostgreSQL
+- les interfaces des repositories sont dans `domain` ; `repository` les implémente sans importer autre chose, grâce aux interfaces implicites de Go
+- chaque handler déclare la petite interface de service dont il a besoin, ce qui permet de le tester avec un faux service
+- le câblage est manuel dans `cmd/server/main.go` : `repository.NewUserRepo(db)` → `service.NewAuthService(repo)` → `handler.NewAuthHandler(svc)`, sans conteneur d'injection
+- les DTO (avec les balises `json`) sont dans `handler`, un fichier par fonctionnalité ; les entités du `domain` n'en ont pas
+- `domain` définit les erreurs sentinelles (`ErrNotFound`, `ErrEmailTaken`...), `repository` traduit les erreurs SQL, `handler` les traduit en codes HTTP
+- `context.Context` est le premier paramètre de chaque méthode de service et de repository
+
+### Le paiement de bout en bout
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Utilisateur
+    participant T as TUI
+    participant A as apiclient
+    participant H as handler
+    participant O as OrderService
+    participant G as Paiement
+    participant DB as PostgreSQL
+
+    U->>T: p (payer)
+    T->>A: Pay(carte)
+    A->>H: POST /cart/pay + Bearer
+    H->>H: middleware auth
+    H->>O: Pay(userID, carte)
+    O->>O: valide la carte
+    O->>DB: BEGIN, lecture du panier
+    O->>G: Charge(total TTC, BSK-)
+    G-->>O: référence (pi_...)
+    O->>DB: commande + historique
+    O->>DB: panier vidé, nouveau BSK-
+    O->>DB: COMMIT
+    O-->>H: commande
+    H-->>A: 201 + JSON
+    A-->>T: reçu
+    T-->>U: affichage
 ```
 
-Exemple, « payer le panier » : le TUI appelle `apiclient.Pay` → `POST /cart/pay` → le middleware vérifie le jeton → `OrderHandler.Pay` décode le JSON → `OrderService.Pay` valide la carte, fige le panier en commande et appelle les repositories **dans une seule transaction** → le repository exécute le SQL → la réponse remonte en JSON, le TUI affiche le reçu.
+La validation de la carte se fait avant d'ouvrir la transaction. Si la carte est refusée, rien n'est écrit et l'API répond 402. Si le paiement passe mais que la commande ne peut pas être enregistrée, la transaction est annulée et le paiement remboursé avant de renvoyer l'erreur.
+
+### Statuts d'une commande
+
+```mermaid
+stateDiagram-v2
+    state "en attente" as pending
+    state "payé" as paid
+    state "en cours de livraison" as shipping
+    state "livré" as delivered
+    state "annulé" as cancelled
+
+    [*] --> pending: commande créée par un admin
+    [*] --> paid: paiement du panier
+    pending --> paid
+    paid --> shipping
+    shipping --> delivered
+    pending --> cancelled: motif obligatoire
+    paid --> cancelled: motif obligatoire
+    shipping --> cancelled: motif obligatoire
+    delivered --> [*]
+    cancelled --> [*]
+```
+
+Un paiement crée directement une commande `payé`. Les commandes créées par un administrateur commencent `en attente`. Une annulation exige un motif ; `livré` est final.
+
+### Les TUI et le SSH
+
+Chaque application est un modèle bubbletea (`Init` / `Update` / `View`). Un appel à l'API est une `tea.Cmd` qui renvoie un message au modèle, donc l'interface ne se bloque jamais. Les deux TUI ne parlent qu'à `internal/apiclient`.
+
+Le serveur SSH ([wish](https://github.com/charmbracelet/wish), `internal/ssh`) est lancé par `cmd/server` : le port 2222 sert l'application client, le port 2223 l'application admin. SSH n'est qu'un transport ; l'écran de connexion de l'application reste la vraie porte. Chaque session a son propre client API, et son jeton est révoqué quand l'application se termine.
 
 ### Organisation du code
 
@@ -454,45 +485,6 @@ postgres/           script qui crée la base de test
 docs/               documentation détaillée et liste des tâches
 ```
 
-### Règles à retenir
-
-- **Les interfaces des repositories vivent dans `domain`.** En Go une interface est satisfaite implicitement : `repository` les implémente sans rien importer de plus, et la dépendance pointe vers l'intérieur.
-- **Chaque handler déclare la petite interface de service dont il a besoin.** Les tests de handlers passent un faux service ; le vrai `*service.AuthService` la satisfait.
-- **Le câblage est manuel** dans `cmd/server/main.go` : `repository.NewUserRepo(db)` → `service.NewAuthService(repo)` → `handler.NewAuthHandler(svc)`. Pas de conteneur d'injection.
-- **Les DTO** (avec les balises `json`) sont dans `handler`, un fichier par fonctionnalité ; les entités du `domain` n'ont pas de balises. Le handler convertit DTO ⇄ domaine.
-- **Les erreurs** : `domain` définit des erreurs sentinelles (`ErrNotFound`, `ErrEmailTaken`...). `repository` traduit les erreurs SQL vers elles ; `handler` les traduit en codes HTTP.
-- **`context.Context`** est le premier paramètre de chaque méthode de service et de repository.
-- Le SQL n'existe que dans `repository`, le HTTP que dans `handler`, les règles métier que dans `domain` et `service`.
-
-### Les TUI et le SSH
-
-Chaque application est un modèle bubbletea (`Init` / `Update` / `View`). Un appel à l'API est une commande (`tea.Cmd`) qui renvoie un message au modèle ; l'interface ne se bloque donc jamais. Les deux TUI parlent à l'API uniquement par `internal/apiclient`.
-
-Le serveur SSH ([wish](https://github.com/charmbracelet/wish), `internal/ssh`) lance la même application bubbletea dans la session SSH :
-
-- le port **2222** héberge `internal/tui/client`, le port **2223** héberge `internal/tui/admin` ;
-- SSH n'est qu'un transport : l'écran de connexion de l'application est la vraie porte ;
-- **un client API par session** : deux personnes connectées en même temps ne partagent jamais une connexion. Quand l'application se termine (quitter, terminal fermé, connexion coupée), le jeton de la session est révoqué ;
-- la clé d'hôte est créée au premier démarrage dans `SSH_HOST_KEY_PATH` et réutilisée ensuite.
-
-Détails et raisons : [docs/03-architecture.md](docs/03-architecture.md).
-
-## Déploiement en ligne
-
-Pour une démonstration en direct, l'application peut tourner sur un serveur derrière le reverse proxy **Traefik** : le professeur se connecte depuis son terminal avec `ssh -p 2222 shop.<domaine>` (client) ou `ssh -p 2223 shop.<domaine>` (admin).
-
-- L'API et l'interface Mailpit passent par Traefik, en HTTPS (Let's Encrypt). L'interface Mailpit est protégée par un identifiant (elle affiche tous les codes envoyés).
-- SSH n'est pas du HTTP : Traefik ne peut pas le router par nom, ses deux ports sont donc publiés directement ; c'est l'enregistrement DNS qui donne le nom.
-- La base de données n'est jamais exposée.
-
-Fichiers : `Dockerfile.prod`, `compose.prod.yaml`, `.env.prod.example` (à copier en `.env.prod`). Marche à suivre complète : [docs/08-deployment.md](docs/08-deployment.md).
-
-```sh
-cp .env.prod.example .env.prod      # puis remplir les noms de domaine et les mots de passe
-docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
-docker compose -f compose.prod.yaml --env-file .env.prod exec app server seed
-```
-
 ## Tests
 
 ```sh
@@ -501,7 +493,19 @@ make cover      # avec la couverture
 make vet        # analyse statique
 ```
 
-Les tests des repositories utilisent une base séparée (`TEST_DATABASE_URL`, créée par `postgres/init-db.sh`) : les données de développement ne sont jamais touchées. Les TUI sont testés sans terminal (`internal/tui/uitest`) et les serveurs SSH par de vraies connexions SSH (`internal/ssh`).
+Les tests des repositories utilisent une base séparée (`TEST_DATABASE_URL`, créée par `postgres/init-db.sh`), donc les données de développement ne sont jamais touchées. Les TUI sont testés sans terminal (`internal/tui/uitest`) et les serveurs SSH par de vraies connexions.
+
+## Déploiement en ligne
+
+Pour une démonstration en direct, l'application peut tourner sur un serveur derrière **Traefik** : le professeur se connecte avec `ssh -p 2222 shop.<domaine>` (client) ou `ssh -p 2223 shop.<domaine>` (admin). L'API et Mailpit passent par Traefik en HTTPS (Let's Encrypt), et Mailpit est protégé par un identifiant puisqu'il affiche tous les codes envoyés. SSH n'est pas du HTTP : Traefik ne peut pas le router par nom, donc les deux ports sont publiés directement et c'est le DNS qui donne le nom. La base n'est jamais exposée.
+
+Fichiers : `Dockerfile.prod`, `compose.prod.yaml`, `.env.prod.example` (à copier en `.env.prod`). La marche à suivre complète est dans [docs/08-deployment.md](docs/08-deployment.md).
+
+```sh
+cp .env.prod.example .env.prod      # puis remplir les noms de domaine et les mots de passe
+docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
+docker compose -f compose.prod.yaml --env-file .env.prod exec app server seed
+```
 
 ## Commandes make
 
@@ -524,7 +528,7 @@ Toute autre commande : `make go ARGS="test ./internal/repository"`.
 
 ## Configuration et ports
 
-Variables d'environnement lues depuis `.env` (voir `.env.example`) :
+Variables lues depuis `.env` (voir `.env.example`) :
 
 | Variable | Rôle | Défaut |
 |---|---|---|
@@ -532,7 +536,7 @@ Variables d'environnement lues depuis `.env` (voir `.env.example`) :
 | `TEST_DATABASE_URL` | base utilisée par les tests | aucun |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_DB_TEST` | lues par Compose pour le service de base de données | voir `.env.example` |
 | `LISTEN_ADDR` | adresse de l'API HTTP | `:8080` |
-| `MAIL_PROVIDER` | `smtp` (Mailpit) ou `log` (messages écrits dans le journal du serveur, développement uniquement) | `smtp` |
+| `MAIL_PROVIDER` | `smtp` (Mailpit) ou `log` (messages dans le journal du serveur, développement uniquement) | `smtp` |
 | `SMTP_ADDR`, `MAIL_FROM` | serveur de messagerie et expéditeur | `mailpit:1025`, `no-reply@shop.local` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | administrateur créé par `make seed` | aucun |
 | `SSH_CLIENT_ADDR`, `SSH_ADMIN_ADDR` | adresses d'écoute SSH | `:2222`, `:2223` |
@@ -540,7 +544,7 @@ Variables d'environnement lues depuis `.env` (voir `.env.example`) :
 | `PAYMENT_PROVIDER` | `local` ou `stripe` (mode test) | `local` |
 | `STRIPE_SECRET_KEY` | clé secrète de test Stripe (`sk_test_...`), obligatoire avec `stripe` | aucun |
 
-Les programmes `client` et `admin` acceptent `-api <url>` (défaut `http://localhost:8080`, c'est-à-dire le serveur qui tourne dans le même conteneur).
+Les programmes `client` et `admin` acceptent `-api <url>` (défaut `http://localhost:8080`, le serveur qui tourne dans le même conteneur).
 
 | Port de la machine | Service |
 |---|---|
@@ -550,14 +554,14 @@ Les programmes `client` et `admin` acceptent `-api <url>` (défaut `http://local
 | 1026 | SMTP de Mailpit |
 | 5433 | PostgreSQL (port 5432 du conteneur) |
 
-Si un port est déjà utilisé sur votre machine, changez le numéro de gauche dans `compose.yaml`.
+Si un port est déjà utilisé, changez le numéro de gauche dans `compose.yaml`.
 
-## Choix de conception
+## Choix techniques
 
-- **Mots de passe** : hachés avec PBKDF2 et un sel par utilisateur ; comparaisons en temps constant.
-- **Sessions** : jetons aléatoires opaques ; seule leur empreinte SHA-256 est stockée. La déconnexion, ou une réinitialisation du mot de passe, termine les sessions.
-- **Codes de confirmation et de réinitialisation** : aléatoires, valables 15 minutes, stockés hachés et jamais écrits dans le journal du serveur. La connexion, « mot de passe oublié » et « renvoyer le code » ne révèlent jamais si une adresse e-mail a un compte.
-- **Argent** : des centimes entiers. Une commande est une **copie figée** du panier au moment du paiement (nom et prix tels qu'ils étaient) : modifier un produit plus tard ne réécrit pas l'historique. Le paiement, la création de la commande et le vidage du panier se font dans une seule transaction.
+- **Mots de passe** : PBKDF2 avec un sel par utilisateur, comparaisons en temps constant.
+- **Sessions** : jetons aléatoires opaques, dont seule l'empreinte SHA-256 est stockée. La déconnexion ou une réinitialisation de mot de passe termine les sessions.
+- **Codes de confirmation et de réinitialisation** : aléatoires, valables 15 minutes, stockés hachés et jamais écrits dans le journal du serveur. La connexion, « mot de passe oublié » et « renvoyer le code » ne révèlent jamais si une adresse a un compte.
+- **Argent** : des centimes entiers. Une commande est une copie figée du panier au moment du paiement (nom et prix tels qu'ils étaient), donc modifier un produit plus tard ne réécrit pas l'historique. Le paiement, la création de la commande et le vidage du panier se font dans une seule transaction.
 - **Carte bancaire** : validée puis jetée, jamais stockée, jamais écrite dans les journaux, jamais répétée dans une erreur.
 - **Autorisations** : la commande d'un autre utilisateur répond 404, pas 403. Un administrateur ne peut ni se supprimer ni se rétrograder, le dernier administrateur est protégé, et un utilisateur qui a des commandes ne peut pas être supprimé.
 - **SSH** : simple transport. Chaque session SSH a son propre client API, dont le jeton est révoqué à la fin de l'application.
@@ -566,7 +570,7 @@ Toutes les décisions et leurs raisons : [docs/02-decisions.md](docs/02-decision
 
 ## Documentation
 
-[`docs/`](docs/README.md) (en anglais) : vue d'ensemble, décisions, architecture, modèle de domaine, contrat d'API, schéma de base de données, et liste numérotée des tâches qui ont servi à construire le projet.
+[`docs/`](docs/README.md) (en anglais) : vue d'ensemble, décisions, architecture, modèle de domaine, contrat d'API, schéma de base de données, et la liste numérotée des tâches qui ont servi à construire le projet.
 
 ## Dépannage
 
