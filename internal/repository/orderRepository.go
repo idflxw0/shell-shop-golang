@@ -20,11 +20,11 @@ func NewOrderRepo(db *sql.DB) *OrderRepo {
 	return &OrderRepo{db: db}
 }
 
-const orderColumns = `id, business_id, user_id, basket_id, status, cancel_reason, total_ttc_cents, created_at`
+const orderColumns = `id, business_id, user_id, basket_id, payment_ref, status, cancel_reason, total_ttc_cents, created_at`
 
 func scanOrder(row rowScanner) (domain.Order, error) {
 	var o domain.Order
-	err := row.Scan(&o.ID, &o.BusinessID, &o.UserID, &o.BasketID, &o.Status, &o.CancelReason, &o.TotalTTCCents, &o.CreatedAt)
+	err := row.Scan(&o.ID, &o.BusinessID, &o.UserID, &o.BasketID, &o.PaymentRef, &o.Status, &o.CancelReason, &o.TotalTTCCents, &o.CreatedAt)
 	return o, err
 }
 
@@ -50,8 +50,8 @@ func (r *OrderRepo) Create(ctx context.Context, n domain.NewOrder) (domain.Order
 		// transaction: a failed statement would abort the whole transaction,
 		// so a collision is reported as "no row returned" and retried.
 		const insertOrder = `
-			INSERT INTO orders (business_id, user_id, basket_id, status, total_ttc_cents)
-			VALUES ($1, $2, $3, $4, $5)
+			INSERT INTO orders (business_id, user_id, basket_id, payment_ref, status, total_ttc_cents)
+			VALUES ($1, $2, $3, $4, $5, $6)
 			ON CONFLICT (business_id) DO NOTHING
 			RETURNING ` + orderColumns
 
@@ -59,7 +59,7 @@ func (r *OrderRepo) Create(ctx context.Context, n domain.NewOrder) (domain.Order
 		inserted := false
 		for attempt := 0; attempt < maxIDAttempts && !inserted; attempt++ {
 			o, err := scanOrder(q.QueryRowContext(ctx, insertOrder,
-				id.NewOrder(), n.UserID, n.BasketID, string(n.Status), n.TotalTTC()))
+				id.NewOrder(), n.UserID, n.BasketID, n.PaymentRef, string(n.Status), n.TotalTTC()))
 			switch {
 			case errors.Is(err, sql.ErrNoRows):
 				continue // the generated id already exists

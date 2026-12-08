@@ -91,6 +91,23 @@ func TestOrderRepo_Create(t *testing.T) {
 		t.Errorf("history: %+v", o.History)
 	}
 
+	if o.PaymentRef != nil {
+		t.Errorf("no payment reference was given: %v", o.PaymentRef)
+	}
+	paid := f.newOrder(domain.StatusPaid)
+	ref := "pi_test_123"
+	paid.PaymentRef = &ref
+	withRef, err := f.orders.Create(ctx, paid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if withRef.PaymentRef == nil || *withRef.PaymentRef != ref {
+		t.Errorf("the payment reference must be stored: %v", withRef.PaymentRef)
+	}
+	if found, err := f.orders.FindByBusinessID(ctx, withRef.BusinessID); err != nil || found.PaymentRef == nil || *found.PaymentRef != ref {
+		t.Errorf("and read back: %+v, %v", found, err)
+	}
+
 	// An order created by an administrator has no basket.
 	adminOrder := f.newOrder(domain.StatusPending)
 	adminOrder.BasketID, adminOrder.ChangedBy = nil, f.admin.ID

@@ -91,6 +91,7 @@ type Order struct {
 	BusinessID    string // CMD-XXXXXX
 	UserID        int64
 	BasketID      *string // BSK- id of the paid cart; nil for an order created by an administrator
+	PaymentRef    *string // payment at the payment provider (a Stripe PaymentIntent id); nil if there is none
 	Status        Status
 	CancelReason  *string // set if and only if Status is StatusCancelled
 	TotalTTCCents int64
@@ -126,11 +127,12 @@ type StatusChange struct {
 // NewOrder holds the data needed to create an order. The business ID and the
 // total are computed when it is stored.
 type NewOrder struct {
-	UserID    int64
-	BasketID  *string // BSK- id of the paid cart, if any
-	Status    Status  // initial status: payé for a paid cart, en attente (by default) for an administrator
-	ChangedBy int64   // user recorded in the first history row
-	Items     []NewOrderItem
+	UserID     int64
+	BasketID   *string // BSK- id of the paid cart, if any
+	PaymentRef *string // payment at the payment provider, if any
+	Status     Status  // initial status: payé for a paid cart, en attente (by default) for an administrator
+	ChangedBy  int64   // user recorded in the first history row
+	Items      []NewOrderItem
 }
 
 // NewOrderItem is one line of a NewOrder.
