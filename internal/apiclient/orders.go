@@ -53,6 +53,7 @@ type StatusChange struct {
 type Order struct {
 	BusinessID    string         `json:"business_id"`
 	BasketID      *string        `json:"basket_id"`
+	PaymentRef    *string        `json:"payment_ref"`
 	UserID        int64          `json:"user_id"`
 	Status        string         `json:"status"`
 	CancelReason  *string        `json:"cancel_reason"`

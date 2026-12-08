@@ -26,6 +26,9 @@ func RenderOrder(o apiclient.Order) string {
 			Truncate(it.NameSnapshot, 28), it.Qty, Euros(it.UnitTTCCents), Euros(it.UnitTTCCents*int64(it.Qty))))
 	}
 	b.WriteString("\n" + TitleStyle.Render("Total: "+Euros(o.TotalTTCCents)) + "\n")
+	if o.PaymentRef != nil {
+		b.WriteString(HelpStyle.Render("Payment "+*o.PaymentRef) + "\n")
+	}
 
 	if o.CancelReason != nil {
 		b.WriteString("\nCancelled: " + *o.CancelReason + "\n")
