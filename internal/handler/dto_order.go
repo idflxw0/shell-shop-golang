@@ -35,7 +35,8 @@ type statusChangeResponse struct {
 // orderResponse is the Order of the API contract.
 type orderResponse struct {
 	BusinessID    string                 `json:"business_id"`
-	BasketID      *string                `json:"basket_id"` // null for an order created by an administrator
+	BasketID      *string                `json:"basket_id"`   // null for an order created by an administrator
+	PaymentRef    *string                `json:"payment_ref"` // the payment at Stripe; null when there is none
 	UserID        int64                  `json:"user_id"`
 	Status        string                 `json:"status"`
 	CancelReason  *string                `json:"cancel_reason"`
@@ -64,7 +65,7 @@ func toOrderResponse(o domain.Order) orderResponse {
 		})
 	}
 	return orderResponse{
-		BusinessID: o.BusinessID, BasketID: o.BasketID, UserID: o.UserID, Status: string(o.Status),
+		BusinessID: o.BusinessID, BasketID: o.BasketID, PaymentRef: o.PaymentRef, UserID: o.UserID, Status: string(o.Status),
 		CancelReason: o.CancelReason, TotalTTCCents: o.TotalTTCCents, CreatedAt: o.CreatedAt,
 		Items: items, History: history,
 	}

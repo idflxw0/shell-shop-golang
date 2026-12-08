@@ -19,6 +19,10 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeErr(w, http.StatusConflict, err.Error())
 	case errors.Is(err, domain.ErrInvalidCredentials) || errors.Is(err, domain.ErrUnauthorized):
 		writeErr(w, http.StatusUnauthorized, err.Error())
+	case errors.Is(err, domain.ErrPaymentDeclined):
+		writeErr(w, http.StatusPaymentRequired, err.Error())
+	case errors.Is(err, domain.ErrPaymentUnavailable):
+		writeErr(w, http.StatusBadGateway, err.Error())
 	case errors.Is(err, domain.ErrNotConfirmed):
 		writeErr(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, domain.ErrNotFound):

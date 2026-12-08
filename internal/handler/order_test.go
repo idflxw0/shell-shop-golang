@@ -132,6 +132,8 @@ func TestPayErrors(t *testing.T) {
 		{"wrong type", `{"card_number":4111111111111111,"exp_month":12,"exp_year":2028,"cvc":"123"}`, nil, http.StatusBadRequest},
 		{"invalid card", payBody, domain.ErrInvalidInput, http.StatusBadRequest},
 		{"empty cart", payBody, domain.ErrInvalidInput, http.StatusBadRequest},
+		{"declined card", payBody, fmt.Errorf("%w: Your card was declined.", domain.ErrPaymentDeclined), http.StatusPaymentRequired},
+		{"payment service down", payBody, domain.ErrPaymentUnavailable, http.StatusBadGateway},
 		{"unexpected failure", payBody, errors.New("db down"), http.StatusInternalServerError},
 	}
 	for _, tc := range tests {
