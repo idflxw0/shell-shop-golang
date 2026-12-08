@@ -55,6 +55,7 @@ B1, B2 and B3 below were open questions; all are now settled.
 
 ### Cart / orders
 - **One active cart per user** (`carts.user_id` UNIQUE), created lazily. After successful payment: items cleared **and a fresh `BSK-` id assigned**; the order stores the paid basket's id in `orders.basket_id`. So each `BSK-` id identifies exactly one paid basket.
+- **Payment through a gateway (2026-11-30).** The teacher asked for Stripe test mode with stripe-go (a new allowed dependency). `domain.PaymentGateway` has two implementations in `internal/payment`: `Local` (no provider, default) and `Stripe` (`PAYMENT_PROVIDER=stripe`, key must start with `sk_test_`). Stripe refuses raw card numbers unless support enables them, so the typed number only selects Stripe's matching test payment method (4242… accepted, 4000 0000 0000 0002 declined, ...); it is never sent. The order is created after the charge inside the same database transaction; if storing the order fails after a successful charge, the payment is refunded. The PaymentIntent id is kept in `orders.payment_ref`.
 - **Payment creates the order directly in `payé`** (card validated synchronously, no async processor) — `en attente` is used for admin-created orders. Be ready to justify this at the defense.
 - **Order = immutable snapshot**: `order_items` store name + unit HT + unit TTC + qty captured at payment time (not just a product FK).
 - Post-creation, **only `status` changes**, and only by an admin. Client order view is **read-only**.

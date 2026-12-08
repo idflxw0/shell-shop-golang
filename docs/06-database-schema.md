@@ -85,6 +85,7 @@ Indexes: `(category)`, `(price_ttc_cents)`; optionally a trigram / `lower()` ind
 | `business_id` | TEXT | `UNIQUE NOT NULL` (`CMD-…`) |
 | `user_id` | BIGINT | `NOT NULL REFERENCES users(id)` |
 | `basket_id` | TEXT | nullable — `BSK-…` of the paid cart; NULL for admin-created orders |
+| `payment_ref` | TEXT | nullable — the payment at Stripe (`pi_…`); NULL for admin-created orders and with `PAYMENT_PROVIDER=local` (migration 0004) |
 | `status` | TEXT | `NOT NULL CHECK (status IN ('en attente','payé','en cours de livraison','livré','annulé'))` |
 | `cancel_reason` | TEXT | nullable; app enforces "required iff status = annulé" |
 | `total_ttc_cents` | BIGINT | `NOT NULL` |

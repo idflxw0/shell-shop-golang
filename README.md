@@ -353,7 +353,22 @@ Si votre client SSH signale que la clé de l'hôte a changé après un redémarr
 
 **Comptes.** L'administrateur est `ADMIN_EMAIL` / `ADMIN_PASSWORD` de votre `.env`. Un client s'inscrit depuis l'application client : le code de confirmation est envoyé par e-mail et le serveur de messagerie de développement **Mailpit** affiche chaque message sur <http://localhost:8026>.
 
-**Carte de test.** Il n'y a pas de prestataire de paiement. Tout numéro de carte de 13 à 19 chiffres, avec une date d'expiration future et un CVC de 3 ou 4 chiffres, est accepté, par exemple `4111 1111 1111 1111`, `12 / 2030`, `123`. Les données de carte sont vérifiées puis jetées : elles ne sont jamais stockées ni écrites dans les journaux.
+**Paiement.** Deux modes, choisis par `PAYMENT_PROVIDER` dans `.env` :
+
+- `local` (par défaut) : pas de prestataire. Tout numéro de carte de 13 à 19 chiffres, avec une date d'expiration future et un CVC de 3 ou 4 chiffres, est accepté, par exemple `4111 1111 1111 1111`, `12 / 2030`, `123`.
+- `stripe` : le paiement passe par l'**environnement de test de Stripe** avec [stripe-go](https://github.com/stripe/stripe-go). Il faut une clé secrète de test (`STRIPE_SECRET_KEY=sk_test_...`, depuis <https://dashboard.stripe.com/test/apikeys>) ; une clé réelle (`sk_live_...`) est refusée au démarrage. Seules les cartes de test de Stripe sont acceptées (autre numéro : message d'erreur) :
+
+| Numéro | Résultat |
+|---|---|
+| `4242 4242 4242 4242` | paiement accepté (Visa) ; aussi `4000 0566 5566 5556` (Visa débit), `5555 5555 5555 4444` (Mastercard), `3782 822463 10005` (Amex), `6011 1111 1111 1117` (Discover) |
+| `4000 0000 0000 0002` | carte refusée |
+| `4000 0000 0000 9995` | fonds insuffisants |
+| `4000 0000 0000 0069` | carte expirée |
+| `4000 0000 0000 0127` | CVC incorrect |
+
+Date d'expiration future et CVC à 3 chiffres au choix. Chaque paiement apparaît dans le tableau de bord de test de Stripe (« Payments ») ; la référence `pi_...` est enregistrée dans la commande et affichée sur le reçu. Si le serveur ne peut pas enregistrer la commande après un paiement accepté, le paiement est remboursé. Stripe n'accepte pas les numéros de carte bruts sur son API sans activation spéciale : le numéro saisi sert donc à choisir la carte de test correspondante, et n'est jamais envoyé à Stripe.
+
+Dans tous les cas, les données de carte sont vérifiées puis jetées : elles ne sont jamais stockées ni écrites dans les journaux.
 
 ### Touches
 
@@ -428,6 +443,7 @@ internal/repository repositories database/sql, migrations (internal/repository/m
 internal/handler    handlers HTTP, routes, middleware, structures requête / réponse (un dto_*.go par fonctionnalité)
 internal/auth       hachage des mots de passe, jetons de session, codes de vérification
 internal/mail       envoi d'e-mails (SMTP / journal)
+internal/payment    passerelles de paiement (local, Stripe en mode test)
 internal/id         identifiants métier (PDT-, BSK-, CMD-)
 internal/config     lecture de la configuration (variables d'environnement)
 internal/apiclient  client HTTP typé utilisé par les deux applications
@@ -521,6 +537,8 @@ Variables d'environnement lues depuis `.env` (voir `.env.example`) :
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | administrateur créé par `make seed` | aucun |
 | `SSH_CLIENT_ADDR`, `SSH_ADMIN_ADDR` | adresses d'écoute SSH | `:2222`, `:2223` |
 | `SSH_HOST_KEY_PATH` | clé d'hôte SSH, créée au premier démarrage | `.ssh/shell_shop_ed25519` |
+| `PAYMENT_PROVIDER` | `local` ou `stripe` (mode test) | `local` |
+| `STRIPE_SECRET_KEY` | clé secrète de test Stripe (`sk_test_...`), obligatoire avec `stripe` | aucun |
 
 Les programmes `client` et `admin` acceptent `-api <url>` (défaut `http://localhost:8080`, c'est-à-dire le serveur qui tourne dans le même conteneur).
 

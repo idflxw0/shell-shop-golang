@@ -33,6 +33,7 @@ internal/id       business-id generator (PDT-/BSK-/CMD-)
 internal/handler  http handlers (thin), routing (net/http ServeMux), middleware, and the request/response structs with their mapping to domain (`dto_auth.go`, `dto_catalog.go`, `dto_cart.go`, `dto_order.go`: one file per feature, same package)
 internal/auth     pbkdf2 hashing, session token generation
 internal/mail     Mailer interface + smtp (Mailpit) / log impls
+internal/payment  domain.PaymentGateway implementations: local (no provider) and Stripe test mode (stripe-go)
 internal/apiclient  typed HTTP client used by both TUIs
 internal/tui/client   bubbletea models for the client app
 internal/tui/admin    bubbletea models for the admin app
@@ -54,6 +55,7 @@ docs/
 | Charmbracelet **v2** via `charm.land`: `charm.land/bubbletea/v2`, `charm.land/bubbles/v2`, `charm.land/huh/v2`, `charm.land/lipgloss/v2`, `charm.land/wish/v2` | CLI frameworks: cobra, viper |
 | Postgres **driver** `pgx/v5/stdlib`, via `database/sql` only (teacher-approved) | pgx's own API (`pgx.Conn`, `pgxpool`) |
 | `golang.org/x/crypto`, a JWT library (teacher-approved; not used, see decisions) | — |
+| `github.com/stripe/stripe-go/v86` (teacher-approved, 2026-11-30): Stripe test mode, only in `internal/payment` | — |
 | — | Anything else outside Charmbracelet |
 
 ## Request flow
@@ -125,3 +127,5 @@ The API server is the **only** process that touches the database. Both TUIs and 
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | seed admin | set in `.env` |
 | `SSH_CLIENT_ADDR` / `SSH_ADMIN_ADDR` | wish listen addrs | `:2222` / `:2223` |
 | `SSH_HOST_KEY_PATH` | SSH host key file | `.ssh/shell_shop_ed25519` |
+| `PAYMENT_PROVIDER` | `local` \| `stripe` | `local` |
+| `STRIPE_SECRET_KEY` | Stripe **test** key (`sk_test_...`); live keys are refused | — |

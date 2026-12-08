@@ -37,7 +37,7 @@ Search semantics: `q` → `ILIKE '%q%'` on name/description/category; if `q` par
 | POST | `/cart/items` | user | `{product_id, qty}` | `200 Cart` — adds or increments |
 | PATCH | `/cart/items/{product_id}` | user | `{qty}` | `200 Cart` — `qty <= 0` removes the line |
 | DELETE | `/cart/items/{product_id}` | user | — | `200 Cart` |
-| POST | `/cart/pay` | user | `{card_number, exp_month, exp_year, cvc}` | `201 Order` — validates card, creates order (records the cart's `BSK-` id as `basket_id`), clears cart, rotates the cart's `BSK-` id |
+| POST | `/cart/pay` | user | `{card_number, exp_month, exp_year, cvc}` | `201 Order` — validates card, charges it through the payment gateway (`PAYMENT_PROVIDER`: `local` or Stripe test mode; `402` if the card is declined, `502` if Stripe fails), creates order (records the cart's `BSK-` id as `basket_id`), clears cart, rotates the cart's `BSK-` id |
 
 `Cart = {business_id, items: [{product_id, business_id, name, unit_ttc_cents, qty, line_ttc_cents}], total_ttc_cents}`
 
