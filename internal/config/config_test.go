@@ -31,3 +31,20 @@ func TestLoadRequiresTheDatabaseURL(t *testing.T) {
 		t.Error("a missing DATABASE_URL must be an error")
 	}
 }
+
+func TestPaymentSettingsDefaultToNoProvider(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	t.Setenv("PAYMENT_PROVIDER", "")
+	t.Setenv("STRIPE_SECRET_KEY", "")
+	cfg, err := Load()
+	if err != nil || cfg.PaymentProvider != "local" || cfg.StripeSecretKey != "" {
+		t.Errorf("defaults: %+v, %v", cfg, err)
+	}
+
+	t.Setenv("PAYMENT_PROVIDER", "stripe")
+	t.Setenv("STRIPE_SECRET_KEY", "sk_test_abc")
+	cfg, _ = Load()
+	if cfg.PaymentProvider != "stripe" || cfg.StripeSecretKey != "sk_test_abc" {
+		t.Errorf("overrides: %+v", cfg)
+	}
+}
