@@ -103,19 +103,29 @@ func (r *CartRepo) touch(ctx context.Context, cartID int64) error {
 	return err
 }
 
+// change writes to a cart in one transaction. Touching the cart first locks its row, so a change
+// made while the cart is being paid waits for the payment to end instead of being cleared with it.
+func (r *CartRepo) change(ctx context.Context, cartID int64, write func(ctx context.Context) error) error {
+	return NewTransactor(r.db).WithinTx(ctx, func(ctx context.Context) error {
+		if err := r.touch(ctx, cartID); err != nil {
+			return err
+		}
+		return write(ctx)
+	})
+}
+
 // AddItem adds qty units of a product, or increases the quantity of an existing line.
 func (r *CartRepo) AddItem(ctx context.Context, cartID, productID int64, qty int) error {
-	_, err := conn(ctx, r.db).ExecContext(ctx, `
-		INSERT INTO cart_items (cart_id, product_id, qty) VALUES ($1, $2, $3)
-		ON CONFLICT (cart_id, product_id) DO UPDATE SET qty = cart_items.qty + EXCLUDED.qty`,
-		cartID, productID, qty)
-	if isForeignKeyViolation(err) {
-		return domain.ErrNotFound // no such product (or cart)
-	}
-	if err != nil {
+	return r.change(ctx, cartID, func(ctx context.Context) error {
+		_, err := conn(ctx, r.db).ExecContext(ctx, `
+			INSERT INTO cart_items (cart_id, product_id, qty) VALUES ($1, $2, $3)
+			ON CONFLICT (cart_id, product_id) DO UPDATE SET qty = cart_items.qty + EXCLUDED.qty`,
+			cartID, productID, qty)
+		if isForeignKeyViolation(err) {
+			return domain.ErrNotFound // no such product (or cart)
+		}
 		return err
-	}
-	return r.touch(ctx, cartID)
+	})
 }
 
 // SetItemQty sets the quantity of a line; 0 or less removes it.
@@ -123,28 +133,30 @@ func (r *CartRepo) SetItemQty(ctx context.Context, cartID, productID int64, qty 
 	if qty <= 0 {
 		return r.RemoveItem(ctx, cartID, productID)
 	}
-	res, err := conn(ctx, r.db).ExecContext(ctx,
-		`UPDATE cart_items SET qty = $3 WHERE cart_id = $1 AND product_id = $2`, cartID, productID, qty)
-	if err != nil {
-		return err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return domain.ErrNotFound
-	}
-	return r.touch(ctx, cartID)
+	return r.change(ctx, cartID, func(ctx context.Context) error {
+		res, err := conn(ctx, r.db).ExecContext(ctx,
+			`UPDATE cart_items SET qty = $3 WHERE cart_id = $1 AND product_id = $2`, cartID, productID, qty)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return domain.ErrNotFound
+		}
+		return nil
+	})
 }
 
 // RemoveItem removes a line. Removing a product that is not in the cart is not an error.
 func (r *CartRepo) RemoveItem(ctx context.Context, cartID, productID int64) error {
-	if _, err := conn(ctx, r.db).ExecContext(ctx,
-		`DELETE FROM cart_items WHERE cart_id = $1 AND product_id = $2`, cartID, productID); err != nil {
+	return r.change(ctx, cartID, func(ctx context.Context) error {
+		_, err := conn(ctx, r.db).ExecContext(ctx,
+			`DELETE FROM cart_items WHERE cart_id = $1 AND product_id = $2`, cartID, productID)
 		return err
-	}
-	return r.touch(ctx, cartID)
+	})
 }
 
 // Clear removes every line of a cart.
