@@ -17,9 +17,12 @@ func writeErr(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
 
-// readJSON decodes the request body into v. It rejects unknown fields.
+// maxBodyBytes is far above the largest request of the API.
+const maxBodyBytes = 1 << 20
+
+// readJSON decodes the request body into v. It rejects unknown fields and bodies over maxBodyBytes.
 func readJSON(r *http.Request, v any) error {
-	dec := json.NewDecoder(r.Body)
+	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, maxBodyBytes))
 	dec.DisallowUnknownFields()
 	return dec.Decode(v)
 }

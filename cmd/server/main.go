@@ -10,6 +10,7 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/idflxw0/shell-shop-golang/internal/config"
 	"github.com/idflxw0/shell-shop-golang/internal/handler"
@@ -116,7 +117,12 @@ func serve(cfg config.Config, svc services) {
 	defer stopSSH()
 
 	log.Printf("listening on %s", cfg.ListenAddr)
-	log.Fatal(http.ListenAndServe(cfg.ListenAddr, router))
+	// The timeouts drop clients that send their request too slowly.
+	server := &http.Server{
+		Addr: cfg.ListenAddr, Handler: router,
+		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
+	}
+	log.Fatal(server.ListenAndServe())
 }
 
 // seed creates (or refreshes) the administrator from ADMIN_EMAIL and ADMIN_PASSWORD,
