@@ -332,7 +332,7 @@ Dans les deux modes, les données de carte sont vérifiées puis jetées : jamai
 | Écran | Touches |
 |---|---|
 | Menus et listes | `haut` / `bas` (ou `k` / `j`), `entrée` pour choisir, `échap` pour revenir, `q` pour quitter |
-| Formulaires | `entrée` ou `bas` champ suivant, `haut` ou `shift+tab` champ précédent, `échap` retour |
+| Formulaires | `entrée` champ suivant, `shift+tab` champ précédent, `échap` retour ; `haut` / `bas` changent aussi de champ, sauf dans une liste où ils déplacent le curseur |
 | Produits (client) | `/` recherche, `a` ajouter au panier |
 | Panier | `+` / `-` quantité, `d` retirer, `p` payer |
 | Commandes (admin) | `f` filtrer par client, `entrée` détail, `s` changer le statut |
@@ -368,9 +368,8 @@ flowchart TB
 
         H --> SV
         SV --> D
-        SV --> R
         R -.->|implémente| D
-        SV --> P
+        P -.->|implémente| D
     end
 
     APIC -->|HTTP / JSON| H
@@ -379,7 +378,7 @@ flowchart TB
     P -.->|mode stripe| ST["Stripe test"]
 ```
 
-Le serveur est le seul processus qui touche la base. Les TUI, en terminal ou en SSH, passent toutes par l'API.
+Les flèches entre paquets montrent qui dépend de qui : `repository` et `payment` implémentent des interfaces définies dans `domain`, et `service` ne les importe jamais. Le serveur est le seul processus qui touche la base ; les TUI, en terminal ou en SSH, passent toutes par l'API.
 
 | Couche | Paquet | Peut importer | Ne doit jamais importer |
 |---|---|---|---|
@@ -417,7 +416,7 @@ sequenceDiagram
     H->>H: middleware auth
     H->>O: Pay(userID, carte)
     O->>O: valide la carte
-    O->>DB: BEGIN, lecture du panier
+    O->>DB: BEGIN, verrouille et lit le panier
     O->>G: Charge(total TTC, BSK-)
     G-->>O: référence (pi_...)
     O->>DB: commande + historique
@@ -430,6 +429,8 @@ sequenceDiagram
 ```
 
 La validation de la carte se fait avant d'ouvrir la transaction. Si la carte est refusée, rien n'est écrit et l'API répond 402. Si le paiement passe mais que la commande ne peut pas être enregistrée, la transaction est annulée et le paiement remboursé avant de renvoyer l'erreur.
+
+Deux précautions protègent l'argent. Le panier est verrouillé (`SELECT … FOR UPDATE`), donc deux paiements simultanés du même compte ne débitent qu'une fois. Et un paiement commencé va jusqu'au bout (30 secondes au plus) même si le client se déconnecte : la commande apparaît alors dans son historique.
 
 ### Statuts d'une commande
 

@@ -43,6 +43,9 @@ func (f *fakeOrderRepo) Create(ctx context.Context, n domain.NewOrder) (domain.O
 	if !inFakeTx(ctx) {
 		f.outsideTx++
 	}
+	if err := ctx.Err(); err != nil { // a real database refuses a cancelled request
+		return domain.Order{}, err
+	}
 	if f.err != nil {
 		return domain.Order{}, f.err
 	}
@@ -56,6 +59,14 @@ func (f *fakeOrderRepo) Create(ctx context.Context, n domain.NewOrder) (domain.O
 		ID: 1, BusinessID: "CMD-TEST00", UserID: n.UserID, BasketID: n.BasketID, PaymentRef: n.PaymentRef, Status: n.Status,
 		TotalTTCCents: n.TotalTTC(), Items: items,
 	}, nil
+}
+
+func (f *fakeCartRepo) Lock(ctx context.Context, cartID int64) error {
+	if !inFakeTx(ctx) {
+		f.outsideTx++
+	}
+	f.locked = append(f.locked, cartID)
+	return nil
 }
 
 // Clear and RotateBusinessID complete fakeCartRepo (cart_test.go) for the payment tests.
@@ -87,10 +98,15 @@ type fakeGateway struct {
 	chargeErr error
 	refundErr error
 	reference string
+	onCharge  func()  // runs while the payment is being taken
+	refundCtx []error // the state of the context of each refund
 }
 
 func (f *fakeGateway) Charge(ctx context.Context, c domain.Charge) (string, error) {
 	f.charges = append(f.charges, c)
+	if f.onCharge != nil {
+		f.onCharge()
+	}
 	if f.chargeErr != nil {
 		return "", f.chargeErr
 	}
@@ -99,6 +115,7 @@ func (f *fakeGateway) Charge(ctx context.Context, c domain.Charge) (string, erro
 
 func (f *fakeGateway) Refund(ctx context.Context, reference string) error {
 	f.refunds = append(f.refunds, reference)
+	f.refundCtx = append(f.refundCtx, ctx.Err())
 	return f.refundErr
 }
 
@@ -302,5 +319,42 @@ func TestTheCardIsNotChargedWhenItIsInvalidOrTheCartIsEmpty(t *testing.T) {
 	e.svc.Pay(context.Background(), 99, validCard) // an empty cart
 	if len(e.gateway.charges) != 0 {
 		t.Errorf("nothing may be charged: %+v", e.gateway.charges)
+	}
+}
+
+func TestPayLocksTheCartBeforeCharging(t *testing.T) {
+	e := newPayEnv(t)
+	var lockedAtCharge int
+	e.gateway.onCharge = func() { lockedAtCharge = len(e.carts.locked) }
+	if _, err := e.svc.Pay(context.Background(), 7, validCard); err != nil {
+		t.Fatal(err)
+	}
+	if lockedAtCharge != 1 {
+		t.Errorf("the cart must be locked when the card is charged, got %d locks", lockedAtCharge)
+	}
+}
+
+func TestAPaymentIsFinishedWhenTheClientHangsUp(t *testing.T) {
+	e := newPayEnv(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	e.gateway.onCharge = cancel
+
+	if _, err := e.svc.Pay(ctx, 7, validCard); err != nil {
+		t.Fatalf("the order must still be stored: %v", err)
+	}
+	if len(e.orders.created) != 1 || len(e.gateway.refunds) != 0 {
+		t.Errorf("orders %d, refunds %v", len(e.orders.created), e.gateway.refunds)
+	}
+}
+
+func TestARefundDoesNotDependOnTheClient(t *testing.T) {
+	e := newPayEnv(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	e.gateway.onCharge = cancel
+	e.orders.err = errors.New("database is down")
+
+	e.svc.Pay(ctx, 7, validCard)
+	if len(e.gateway.refundCtx) != 1 || e.gateway.refundCtx[0] != nil {
+		t.Errorf("the refund must run with a live context: %v", e.gateway.refundCtx)
 	}
 }

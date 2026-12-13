@@ -51,6 +51,16 @@ func (r *CartRepo) GetOrCreate(ctx context.Context, userID int64) (domain.Cart, 
 	return c, nil
 }
 
+// Lock holds the row of a cart until the transaction ends.
+func (r *CartRepo) Lock(ctx context.Context, cartID int64) error {
+	var found int64
+	err := conn(ctx, r.db).QueryRowContext(ctx, `SELECT id FROM carts WHERE id = $1 FOR UPDATE`, cartID).Scan(&found)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	return err
+}
+
 // WithItems returns a cart with its items, ordered by product name.
 func (r *CartRepo) WithItems(ctx context.Context, cartID int64) (domain.Cart, error) {
 	var c domain.Cart

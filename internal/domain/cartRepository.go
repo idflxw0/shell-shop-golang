@@ -8,6 +8,10 @@ type CartRepository interface {
 	// with a new BSK- business ID if the user has none yet. Calling it twice returns the same cart.
 	GetOrCreate(ctx context.Context, userID int64) (Cart, error)
 
+	// Lock holds a cart until the transaction ends: another transaction that locks it waits.
+	// It returns ErrNotFound if there is no such cart.
+	Lock(ctx context.Context, cartID int64) error
+
 	// WithItems returns a cart with its items, ordered by product name. It returns ErrNotFound if there is no such cart.
 	WithItems(ctx context.Context, cartID int64) (Cart, error)
 

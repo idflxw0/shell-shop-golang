@@ -9,6 +9,9 @@ import (
 	"github.com/idflxw0/shell-shop-golang/internal/domain"
 )
 
+// payTimeout bounds a payment once it has started.
+const payTimeout = 30 * time.Second
+
 // PayInput holds the card details given to pay a cart. They are never stored or logged.
 type PayInput struct {
 	CardNumber string
@@ -36,8 +39,8 @@ func normalizeBusinessID(id string) string {
 	return strings.ToUpper(strings.TrimSpace(id))
 }
 
-// Pay pays the cart of a user: it checks the card, then, in ONE transaction, charges it through the
-// payment gateway, creates a "payé" order from a snapshot of the cart lines, empties the cart and
+// Pay pays the cart of a user: it checks the card, then, in ONE transaction, locks the cart, charges
+// the card through the payment gateway, creates a "payé" order from a snapshot of the cart lines, empties the cart and
 // gives it a new BSK- id. If the card is declined, or any step fails, nothing is kept (and a payment
 // already taken is refunded). The card details are only checked and passed on, never stored or logged.
 func (s *OrderService) Pay(ctx context.Context, userID int64, in PayInput) (domain.Order, error) {
@@ -45,12 +48,20 @@ func (s *OrderService) Pay(ctx context.Context, userID int64, in PayInput) (doma
 		return domain.Order{}, err
 	}
 
+	// Once the money is taken the work must be finished, even if the client hangs up.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), payTimeout)
+	defer cancel()
+
 	var order domain.Order
 	var charged string // the payment reference, once the money is taken
 	err := s.tx.WithinTx(ctx, func(ctx context.Context) error {
 		// This ctx carries the transaction: every repository call below must use it.
 		cart, err := s.carts.GetOrCreate(ctx, userID)
 		if err != nil {
+			return err
+		}
+		// Two payments of one cart must not both charge: the second waits here, then finds it empty.
+		if err := s.carts.Lock(ctx, cart.ID); err != nil {
 			return err
 		}
 		cart, err = s.carts.WithItems(ctx, cart.ID)
@@ -108,7 +119,10 @@ func (s *OrderService) Pay(ctx context.Context, userID int64, in PayInput) (doma
 	if err != nil {
 		// The money was taken but the order could not be stored: give it back.
 		if charged != "" {
-			if refundErr := s.pay.Refund(ctx, charged); refundErr != nil {
+			// A new context: the one above may have timed out, which is why we are here.
+			refundCtx, cancelRefund := context.WithTimeout(context.WithoutCancel(ctx), payTimeout)
+			defer cancelRefund()
+			if refundErr := s.pay.Refund(refundCtx, charged); refundErr != nil {
 				log.Printf("payment %s was taken but the order failed and the refund failed: %v", charged, refundErr)
 			}
 		}

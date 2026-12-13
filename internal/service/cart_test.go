@@ -18,6 +18,7 @@ type fakeCartRepo struct {
 	bids    map[int64]string        // cart id -> BSK- id, once it has been rotated
 	// outsideTx counts GetOrCreate and WithItems calls made with a context that does not carry the transaction.
 	outsideTx int
+	locked    []int64 // the carts locked by a payment
 }
 
 // bid returns the current BSK- id of a cart.
