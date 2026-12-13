@@ -430,7 +430,7 @@ sequenceDiagram
 
 La validation de la carte se fait avant d'ouvrir la transaction. Si la carte est refusée, rien n'est écrit et l'API répond 402. Si le paiement passe mais que la commande ne peut pas être enregistrée, la transaction est annulée et le paiement remboursé avant de renvoyer l'erreur.
 
-Deux précautions protègent l'argent. Le panier est verrouillé (`SELECT … FOR UPDATE`), donc deux paiements simultanés du même compte ne débitent qu'une fois. Et un paiement commencé va jusqu'au bout (30 secondes au plus) même si le client se déconnecte : la commande apparaît alors dans son historique.
+Deux précautions protègent l'argent. Le panier est verrouillé (`SELECT … FOR UPDATE`), donc deux paiements simultanés du même compte ne débitent qu'une fois, et un article ajouté pendant un paiement attend sa fin puis va dans le nouveau panier. Et un paiement commencé va jusqu'au bout (30 secondes au plus) même si le client se déconnecte : la commande apparaît alors dans son historique.
 
 ### Statuts d'une commande
 
